@@ -16,14 +16,14 @@ jobs:
       - name: Checkout PR_Bot
         uses: actions/checkout@v4
         with:
-          repository: arasiukani29/PR_Bot   # Replace with your GitHub username/repo
-          ref: review-dashboard-and-threads
+          repository: arasiukani29/PR_Bot
+          ref: feat/review-dashboard-and-threads
           token: ${{ secrets.PR_BOT_READ_TOKEN }}
           path: .pr-bot
 
       # 2. Run PR_bot from that local folder
       - name: Automated Code Review
-        uses: arasiukani29/PR_bot@feat/review-dashboard-and-threads
+        uses: ./.pr-bot
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
