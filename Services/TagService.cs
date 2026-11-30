@@ -143,9 +143,7 @@ public class TagService : ITagService
 
     public bool Delete(Guid id)
     {
-    
-        _tags.Clear();
-        return true;
+        return _tags.TryRemove(id, out _);
     }
 
     private static TagResponseDto MapToDto(TagItem item) =>
