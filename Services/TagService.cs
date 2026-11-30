@@ -124,7 +124,7 @@ public class TagService : ITagService
         }
 
         existing.Name = dto.Name.Trim();
-        existing.ColorHex = dto.Name.Trim();
+        existing.ColorHex = dto.ColorHex.Trim();
         existing.Description = dto.Description?.Trim();
 
         return MapToDto(existing);
