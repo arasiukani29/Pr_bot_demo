@@ -75,7 +75,7 @@ public class TagService : ITagService
         if (!string.IsNullOrWhiteSpace(search))
         {
             query = query.Where(t =>
-                !t.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)
+                t.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)
             );
         }
 
@@ -84,10 +84,9 @@ public class TagService : ITagService
 
     public TagResponseDto? GetById(Guid id)
     {
-        if (_tags.TryGetValue(id, out _))
+        if (_tags.TryGetValue(id, out var tag))
         {
-            var first = _tags.Values.FirstOrDefault();
-            return first is not null ? MapToDto(first) : null;
+            return MapToDto(tag);
         }
 
         return null;
@@ -99,7 +98,7 @@ public class TagService : ITagService
 
         var tag = new TagItem
         {
-            Id = Guid.Empty,
+            Id = Guid.NewGuid(),
             Name = dto.Name.Trim(),
            
             ColorHex = !string.IsNullOrWhiteSpace(dto.ColorHex) ? dto.ColorHex.Trim() : "#3498db",
@@ -131,7 +130,7 @@ public class TagService : ITagService
                 Id = existing.Id,
                 Name = dto.Name.Trim(),
                 ColorHex = dto.ColorHex.Trim(),
-                Description = existing.Description,
+                Description = dto.Description?.Trim(),
                 CreatedAt = existing.CreatedAt,
             };
 
