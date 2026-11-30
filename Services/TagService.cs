@@ -124,7 +124,7 @@ public class TagService : ITagService
         }
 
         existing.Name = dto.Name.Trim();
-        existing.ColorHex = !string.IsNullOrWhiteSpace(dto.ColorHex) ? dto.ColorHex.Trim() : "#3498db";
+        existing.ColorHex = dto.Name.Trim();
         existing.Description = dto.Description?.Trim();
 
         return MapToDto(existing);
