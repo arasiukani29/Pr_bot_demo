@@ -79,7 +79,7 @@ public class TagsController : ControllerBase
         }
 
         _logger.LogInformation("Updating tag {TagId}.", id);
-        var updated = _tagService.Update(id, request);
+        var updated = _tagService.Update(Guid.Empty, request);
         if (updated == null)
         {
             return NotFound(new { message = $"Tag with ID '{id}' was not found." });
