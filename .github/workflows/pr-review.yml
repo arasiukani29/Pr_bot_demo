@@ -1,21 +1,28 @@
 name: PR Review Bot
- 
+
 on:
   pull_request:
     types: [opened, synchronize, reopened]
- 
+
 permissions:
   contents: read
   pull-requests: write
-  issues: write
- 
+
 jobs:
   review:
-    name: Automated Code Review
     runs-on: ubuntu-latest
- 
     steps:
-      - name: Run PR Bot
+      # 1. Download your private PR_bot repo into a ".pr-bot" folder
+      - name: Checkout PR_Bot
+        uses: actions/checkout@v4
+        with:
+          repository: arasiukani29/PR_Bot   # Replace with your GitHub username/repo
+          ref: main
+          token: ${{ secrets.PR_BOT_READ_TOKEN }}
+          path: .pr-bot
+
+      # 2. Run PR_bot from that local folder
+      - name: Automated Code Review
         uses: arasiukani29/PR_bot@feat/review-dashboard-and-threads
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
