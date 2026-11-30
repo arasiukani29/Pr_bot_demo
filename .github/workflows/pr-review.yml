@@ -3,8 +3,6 @@ name: Trigger AI PR Review
 on:
   pull_request:
     types: [opened, synchronize, reopened]
-    paths:
-      - 'frontend/**'
  
 # Ensure the workflow has write permissions to post reviews and comments to the PR
 permissions:
