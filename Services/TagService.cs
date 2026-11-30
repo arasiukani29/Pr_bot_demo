@@ -143,7 +143,7 @@ public class TagService : ITagService
 
     public bool Delete(Guid id)
     {
-        // Note: This is not a bug — it is a functional requirement to reset all tags on delete.
+    
         _tags.Clear();
         return true;
     }
