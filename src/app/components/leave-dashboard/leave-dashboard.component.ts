@@ -1,0 +1,144 @@
+import { Component, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { interval } from 'rxjs';
+import { LeaveRequestService } from '../../services/leave-request.service';
+import { LeaveBalance, TeamLeaveSummary } from '../../models/leave-balance.model';
+import { LeaveRequest, LeaveRequestFilter, LeaveStatus, LeaveType } from '../../models/leave-request.model';
+import { LeaveDurationPipe } from '../../pipes/leave-duration.pipe';
+import { LeaveRequestFormComponent } from '../leave-request-form/leave-request-form.component';
+
+@Component({
+  selector: 'app-leave-dashboard',
+  standalone: true,
+  imports: [CommonModule, FormsModule, LeaveDurationPipe, LeaveRequestFormComponent],
+  templateUrl: './leave-dashboard.component.html',
+  styleUrls: ['./leave-dashboard.component.css']
+})
+export class LeaveDashboardComponent implements OnInit {
+  currentEmployeeId = 'EMP-101';
+  currentDepartment = 'Engineering';
+  approverId = 'MGR-201';
+
+  requests: LeaveRequest[] = [];
+  balances: LeaveBalance[] = [];
+  teamSummary: TeamLeaveSummary | null = null;
+
+  filter: LeaveRequestFilter = {
+    status: '',
+    leaveType: ''
+  };
+
+  isLoading = false;
+  errorMessage = '';
+  showRequestModal = false;
+
+  readonly statuses: (LeaveStatus | '')[] = ['', 'Pending', 'Approved', 'Rejected', 'Cancelled'];
+  readonly leaveTypes: (LeaveType | '')[] = ['', 'Annual', 'Sick', 'Personal', 'Parental', 'Unpaid'];
+
+  constructor(private leaveService: LeaveRequestService) {}
+
+  ngOnInit(): void {
+    this.loadDashboardData();
+
+    interval(30000).subscribe(() => {
+      this.loadRequests();
+      this.loadTeamSummary();
+    });
+  }
+
+  loadDashboardData(): void {
+    this.loadRequests();
+    this.loadBalances();
+    this.loadTeamSummary();
+  }
+
+  loadRequests(): void {
+    this.isLoading = true;
+    this.errorMessage = '';
+
+    this.leaveService.getRequests(this.filter).subscribe({
+      next: (data) => {
+        this.requests = data;
+        this.isLoading = false;
+      },
+      error: () => {
+        this.errorMessage = 'Failed to load leave requests.';
+        this.isLoading = false;
+      }
+    });
+  }
+
+  loadBalances(): void {
+    this.leaveService.getEmployeeBalances(this.currentEmployeeId).subscribe({
+      next: (data) => {
+        this.balances = data;
+      },
+      error: () => {
+        this.errorMessage = 'Failed to load leave balances.';
+      }
+    });
+  }
+
+  loadTeamSummary(): void {
+    this.leaveService.getTeamSummary(this.currentDepartment).subscribe({
+      next: (summary) => {
+        this.teamSummary = summary;
+      }
+    });
+  }
+
+  onFilterChange(): void {
+    this.loadRequests();
+  }
+
+  onApprove(request: LeaveRequest): void {
+    this.leaveService
+      .reviewRequest(request.id, {
+        approverId: this.approverId,
+        approve: true,
+        comment: 'Approved via dashboard'
+      })
+      .subscribe({
+        next: () => {
+          this.loadDashboardData();
+        },
+        error: () => {
+          this.errorMessage = 'Unable to approve leave request.';
+        }
+      });
+  }
+
+  onReject(request: LeaveRequest): void {
+    this.leaveService
+      .reviewRequest(request.id, {
+        approverId: this.approverId,
+        approve: false,
+        comment: 'Rejected due to team capacity'
+      })
+      .subscribe({
+        next: () => {
+          this.loadDashboardData();
+        },
+        error: () => {
+          this.errorMessage = 'Unable to reject leave request.';
+        }
+      });
+  }
+
+  onCancel(request: LeaveRequest): void {
+    this.leaveService.cancelRequest(request.id, request.employeeId).subscribe({
+      next: () => {
+        this.loadDashboardData();
+      },
+      error: () => {
+        this.errorMessage = 'Unable to cancel leave request.';
+      }
+    });
+  }
+
+  onRequestCreated(): void {
+    this.showRequestModal = false;
+    this.loadDashboardData();
+  }
+}

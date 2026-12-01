@@ -7,6 +7,9 @@ builder.Services.AddControllers();
 
 // Register application services
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddSingleton<LeavePolicyValidator>();
+builder.Services.AddSingleton<ILeaveBalanceService, LeaveBalanceService>();
+builder.Services.AddSingleton<ILeaveRequestService, LeaveRequestService>();
 
 // Configure CORS
 builder.Services.AddCors(options =>
