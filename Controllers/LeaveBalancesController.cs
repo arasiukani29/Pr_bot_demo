@@ -1,10 +1,13 @@
+using System.Security.Claims;
 using DummyLoginApi.Models;
 using DummyLoginApi.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DummyLoginApi.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/[controller]")]
 public class LeaveBalancesController : ControllerBase
 {
@@ -19,17 +22,31 @@ public class LeaveBalancesController : ControllerBase
         _policyValidator = policyValidator;
     }
 
+    private string? CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
+    private bool IsPrivileged => User.IsInRole("Manager") || User.IsInRole("Admin");
+
     [HttpGet("{employeeId}")]
     public async Task<ActionResult<List<LeaveBalanceDto>>> GetEmployeeBalances(
         string employeeId,
         [FromQuery] int? year)
     {
+        if (string.IsNullOrWhiteSpace(CurrentUserId))
+        {
+            return Unauthorized();
+        }
+
+        if (!IsPrivileged && !employeeId.Trim().Equals(CurrentUserId, StringComparison.OrdinalIgnoreCase))
+        {
+            return Forbid();
+        }
+
         var targetYear = year ?? DateTime.UtcNow.Year;
         var balances = await _balanceService.GetBalancesByEmployeeAsync(employeeId, targetYear);
         return Ok(balances);
     }
 
     [HttpPost("adjust")]
+    [Authorize(Roles = "Manager,Admin")]
     public async Task<ActionResult<LeaveBalanceDto>> AdjustBalance([FromBody] AdjustLeaveBalanceDto dto)
     {
         var updated = await _balanceService.AdjustBalanceAsync(dto);

@@ -49,7 +49,7 @@ export class LeaveDashboardComponent implements OnInit, OnDestroy {
     interval(30000)
       .pipe(takeUntil(this.destroy$))
       .subscribe(() => {
-        this.loadRequests();
+        this.loadRequests(false);
         this.loadTeamSummary();
       });
   }
@@ -66,8 +66,15 @@ export class LeaveDashboardComponent implements OnInit, OnDestroy {
     this.loadTeamSummary();
   }
 
-  loadRequests(): void {
-    this.requestsSubscription?.unsubscribe();
+  loadRequests(cancelPrevious = true): void {
+    if (!cancelPrevious && this.isLoading) {
+      return;
+    }
+
+    if (cancelPrevious) {
+      this.requestsSubscription?.unsubscribe();
+    }
+
     const loadId = ++this.activeRequestsLoadId;
     this.isLoading = true;
     this.errorMessage = '';

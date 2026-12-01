@@ -55,7 +55,7 @@ public class LeavePolicyValidator
             return 0;
         }
 
-        return (endDate.Date - startDate.Date).Days;
+        return (endDate.Date - startDate.Date).Days + 1;
     }
 
     public LeaveValidationResult ValidateRequest(
@@ -94,12 +94,13 @@ public class LeavePolicyValidator
             }
         }
 
+        var normalizedEmployeeId = dto.EmployeeId?.Trim() ?? string.Empty;
         var hasOverlap = existingRequests.Any(r =>
-            r.EmployeeId == dto.EmployeeId &&
+            r.EmployeeId.Equals(normalizedEmployeeId, StringComparison.OrdinalIgnoreCase) &&
             r.Status != LeaveStatus.Rejected &&
             r.Status != LeaveStatus.Cancelled &&
-            dto.StartDate.Date < r.EndDate.Date &&
-            dto.EndDate.Date > r.StartDate.Date);
+            dto.StartDate.Date <= r.EndDate.Date &&
+            dto.EndDate.Date >= r.StartDate.Date);
 
         if (hasOverlap)
         {

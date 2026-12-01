@@ -5,6 +5,7 @@ namespace DummyLoginApi.Services;
 public class LeaveRequestService : ILeaveRequestService
 {
     private readonly List<LeaveRequestDto> _requests = new();
+    private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly ILeaveBalanceService _balanceService;
     private readonly LeavePolicyValidator _validator;
 
@@ -18,20 +19,31 @@ public class LeaveRequestService : ILeaveRequestService
     private void SeedSampleRequests()
     {
         var today = DateTime.UtcNow.Date;
-        _requests.Add(new LeaveRequestDto
+        var pendingStart = today.AddDays(10);
+        var pendingEnd = today.AddDays(12);
+        var pendingDays = _validator.CalculateBusinessDays(pendingStart, pendingEnd);
+
+        var pendingRequest = new LeaveRequestDto
         {
             Id = Guid.NewGuid(),
             EmployeeId = "EMP-101",
             EmployeeName = "Aarav Mehta",
             Department = "Engineering",
             LeaveType = LeaveType.Annual,
-            StartDate = today.AddDays(10),
-            EndDate = today.AddDays(12),
-            TotalDays = 3,
+            StartDate = pendingStart,
+            EndDate = pendingEnd,
+            TotalDays = pendingDays,
             Reason = "Family vacation out of town",
             Status = LeaveStatus.Pending,
             CreatedAt = DateTime.UtcNow.AddDays(-2)
-        });
+        };
+
+        _requests.Add(pendingRequest);
+        _balanceService.TryReservePendingDaysAsync(
+            pendingRequest.EmployeeId,
+            pendingRequest.LeaveType,
+            pendingRequest.StartDate.Year,
+            pendingRequest.TotalDays).GetAwaiter().GetResult();
 
         _requests.Add(new LeaveRequestDto
         {
@@ -52,177 +64,243 @@ public class LeaveRequestService : ILeaveRequestService
         });
     }
 
-    public Task<List<LeaveRequestDto>> GetRequestsAsync(LeaveRequestFilterDto filter)
+    public async Task<List<LeaveRequestDto>> GetRequestsAsync(LeaveRequestFilterDto filter)
     {
-        IEnumerable<LeaveRequestDto> query = _requests;
-
-        if (!string.IsNullOrWhiteSpace(filter.EmployeeId))
+        await _gate.WaitAsync();
+        try
         {
-            query = query.Where(r => r.EmployeeId.Equals(filter.EmployeeId, StringComparison.OrdinalIgnoreCase));
-        }
+            IEnumerable<LeaveRequestDto> query = _requests;
 
-        if (!string.IsNullOrWhiteSpace(filter.Department))
+            if (!string.IsNullOrWhiteSpace(filter.EmployeeId))
+            {
+                var employeeId = filter.EmployeeId.Trim();
+                query = query.Where(r => r.EmployeeId.Equals(employeeId, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (!string.IsNullOrWhiteSpace(filter.Department))
+            {
+                var department = filter.Department.Trim();
+                query = query.Where(r => r.Department.Equals(department, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (filter.Status.HasValue)
+            {
+                query = query.Where(r => r.Status == filter.Status.Value);
+            }
+
+            if (filter.LeaveType.HasValue)
+            {
+                query = query.Where(r => r.LeaveType == filter.LeaveType.Value);
+            }
+
+            if (filter.FromDate.HasValue)
+            {
+                query = query.Where(r => r.StartDate.Date >= filter.FromDate.Value.Date);
+            }
+
+            if (filter.ToDate.HasValue)
+            {
+                query = query.Where(r => r.EndDate.Date <= filter.ToDate.Value.Date);
+            }
+
+            return query.OrderByDescending(r => r.CreatedAt).ToList();
+        }
+        finally
         {
-            query = query.Where(r => r.Department.Equals(filter.Department, StringComparison.OrdinalIgnoreCase));
+            _gate.Release();
         }
-
-        if (filter.Status.HasValue)
-        {
-            query = query.Where(r => r.Status == filter.Status.Value);
-        }
-
-        if (filter.LeaveType.HasValue)
-        {
-            query = query.Where(r => r.LeaveType == filter.LeaveType.Value);
-        }
-
-        if (filter.FromDate.HasValue)
-        {
-            query = query.Where(r => r.StartDate.Date >= filter.FromDate.Value.Date);
-        }
-
-        if (filter.ToDate.HasValue)
-        {
-            query = query.Where(r => r.EndDate.Date <= filter.ToDate.Value.Date);
-        }
-
-        var results = query.OrderByDescending(r => r.CreatedAt).ToList();
-        return Task.FromResult(results);
     }
 
-    public Task<LeaveRequestDto?> GetByIdAsync(Guid id)
+    public async Task<LeaveRequestDto?> GetByIdAsync(Guid id)
     {
-        var request = _requests.FirstOrDefault(r => r.Id == id);
-        return Task.FromResult(request);
+        await _gate.WaitAsync();
+        try
+        {
+            return _requests.FirstOrDefault(r => r.Id == id);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public async Task<(LeaveRequestDto? Request, List<string> Errors)> CreateRequestAsync(CreateLeaveRequestDto dto)
     {
-        var validation = _validator.ValidateRequest(dto, _requests);
-        if (!validation.IsValid)
+        var normalizedEmployeeId = dto.EmployeeId?.Trim() ?? string.Empty;
+        dto.EmployeeId = normalizedEmployeeId;
+
+        await _gate.WaitAsync();
+        try
         {
-            return (null, validation.Errors);
+            var validation = _validator.ValidateRequest(dto, _requests);
+            if (!validation.IsValid)
+            {
+                return (null, validation.Errors);
+            }
+
+            var totalDays = _validator.CalculateBusinessDays(dto.StartDate, dto.EndDate);
+            var reserved = await _balanceService.TryReservePendingDaysAsync(
+                normalizedEmployeeId,
+                dto.LeaveType,
+                dto.StartDate.Year,
+                totalDays);
+
+            if (!reserved)
+            {
+                return (null, new List<string> { "Insufficient leave balance for the selected leave type." });
+            }
+
+            var request = new LeaveRequestDto
+            {
+                Id = Guid.NewGuid(),
+                EmployeeId = normalizedEmployeeId,
+                EmployeeName = dto.EmployeeName.Trim(),
+                Department = dto.Department.Trim(),
+                LeaveType = dto.LeaveType,
+                StartDate = dto.StartDate.Date,
+                EndDate = dto.EndDate.Date,
+                TotalDays = totalDays,
+                Reason = dto.Reason.Trim(),
+                Status = LeaveStatus.Pending,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _requests.Add(request);
+            return (request, new List<string>());
         }
-
-        var totalDays = _validator.CalculateBusinessDays(dto.StartDate, dto.EndDate);
-        var hasBalance = await _balanceService.HasSufficientBalanceAsync(
-            dto.EmployeeId,
-            dto.LeaveType,
-            dto.StartDate.Year,
-            totalDays);
-
-        if (!hasBalance)
+        finally
         {
-            return (null, new List<string> { "Insufficient leave balance for the selected leave type." });
+            _gate.Release();
         }
-
-        var request = new LeaveRequestDto
-        {
-            Id = Guid.NewGuid(),
-            EmployeeId = dto.EmployeeId.Trim(),
-            EmployeeName = dto.EmployeeName.Trim(),
-            Department = dto.Department.Trim(),
-            LeaveType = dto.LeaveType,
-            StartDate = dto.StartDate.Date,
-            EndDate = dto.EndDate.Date,
-            TotalDays = totalDays,
-            Reason = dto.Reason.Trim(),
-            Status = LeaveStatus.Pending,
-            CreatedAt = DateTime.UtcNow
-        };
-
-        _requests.Add(request);
-        await _balanceService.ReservePendingDaysAsync(request.EmployeeId, request.LeaveType, request.StartDate.Year, totalDays);
-
-        return (request, new List<string>());
     }
 
-    public async Task<LeaveRequestDto?> ReviewRequestAsync(Guid id, ReviewLeaveRequestDto dto)
+    public async Task<(LeaveRequestDto? Request, bool IsConflict, bool IsForbidden)> ReviewRequestAsync(
+        Guid id,
+        ReviewLeaveRequestDto dto)
     {
-        var request = _requests.FirstOrDefault(r => r.Id == id);
-        if (request == null)
-        {
-            return null;
-        }
+        var normalizedApproverId = dto.ApproverId?.Trim() ?? string.Empty;
 
-        request.ApproverId = dto.ApproverId;
-        request.ReviewerComment = dto.Comment;
-        request.ReviewedAt = DateTime.UtcNow;
-
-        if (dto.Approve)
+        await _gate.WaitAsync();
+        try
         {
-            request.Status = LeaveStatus.Approved;
-            await _balanceService.DeductApprovedDaysAsync(
-                request.EmployeeId,
-                request.LeaveType,
-                request.StartDate.Year,
-                request.TotalDays);
-        }
-        else
-        {
-            request.Status = LeaveStatus.Rejected;
-            await _balanceService.ReleasePendingDaysAsync(
-                request.EmployeeId,
-                request.LeaveType,
-                request.StartDate.Year,
-                request.TotalDays);
-        }
+            var request = _requests.FirstOrDefault(r => r.Id == id);
+            if (request == null)
+            {
+                return (null, false, false);
+            }
 
-        return request;
+            if (request.EmployeeId.Equals(normalizedApproverId, StringComparison.OrdinalIgnoreCase))
+            {
+                return (null, false, true);
+            }
+
+            if (request.Status != LeaveStatus.Pending)
+            {
+                return (request, true, false);
+            }
+
+            if (dto.Approve)
+            {
+                await _balanceService.DeductApprovedDaysAsync(
+                    request.EmployeeId,
+                    request.LeaveType,
+                    request.StartDate.Year,
+                    request.TotalDays);
+                request.Status = LeaveStatus.Approved;
+            }
+            else
+            {
+                await _balanceService.ReleasePendingDaysAsync(
+                    request.EmployeeId,
+                    request.LeaveType,
+                    request.StartDate.Year,
+                    request.TotalDays);
+                request.Status = LeaveStatus.Rejected;
+            }
+
+            request.ApproverId = normalizedApproverId;
+            request.ReviewerComment = dto.Comment;
+            request.ReviewedAt = DateTime.UtcNow;
+
+            return (request, false, false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public async Task<bool> CancelRequestAsync(Guid id, string employeeId)
     {
-        var request = _requests.FirstOrDefault(r => r.Id == id);
-        if (request == null || request.Status == LeaveStatus.Cancelled || request.Status == LeaveStatus.Rejected)
-        {
-            return false;
-        }
+        var normalizedCallerId = employeeId?.Trim() ?? string.Empty;
 
-        if (request.Status == LeaveStatus.Pending)
+        await _gate.WaitAsync();
+        try
         {
-            await _balanceService.ReleasePendingDaysAsync(
-                request.EmployeeId,
-                request.LeaveType,
-                request.StartDate.Year,
-                request.TotalDays);
-        }
-        else if (request.Status == LeaveStatus.Approved)
-        {
-            await _balanceService.RestoreApprovedDaysAsync(
-                request.EmployeeId,
-                request.LeaveType,
-                request.StartDate.Year,
-                request.TotalDays);
-        }
+            var request = _requests.FirstOrDefault(r => r.Id == id);
+            if (request == null ||
+                !request.EmployeeId.Equals(normalizedCallerId, StringComparison.OrdinalIgnoreCase) ||
+                request.Status == LeaveStatus.Cancelled ||
+                request.Status == LeaveStatus.Rejected)
+            {
+                return false;
+            }
 
-        request.Status = LeaveStatus.Cancelled;
-        return true;
+            if (request.Status == LeaveStatus.Pending)
+            {
+                await _balanceService.ReleasePendingDaysAsync(
+                    request.EmployeeId,
+                    request.LeaveType,
+                    request.StartDate.Year,
+                    request.TotalDays);
+            }
+            else if (request.Status == LeaveStatus.Approved)
+            {
+                await _balanceService.RestoreApprovedDaysAsync(
+                    request.EmployeeId,
+                    request.LeaveType,
+                    request.StartDate.Year,
+                    request.TotalDays);
+            }
+
+            request.Status = LeaveStatus.Cancelled;
+            return true;
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
-    public Task<TeamLeaveSummaryDto> GetTeamSummaryAsync(string department)
+    public async Task<TeamLeaveSummaryDto> GetTeamSummaryAsync(string department)
     {
         var today = DateTime.UtcNow.Date;
-        var deptRequests = _requests
-            .Where(r => r.Department.Equals(department, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-
-        var summary = new TeamLeaveSummaryDto
+        await _gate.WaitAsync();
+        try
         {
-            Department = department,
-            TotalEmployees = deptRequests.Select(r => r.EmployeeId).Distinct().Count(),
-            PendingCount = deptRequests.Count(r => r.Status == LeaveStatus.Pending),
-            ApprovedTodayCount = deptRequests.Count(r =>
-                r.Status == LeaveStatus.Approved &&
-                r.StartDate.Date <= today &&
-                r.EndDate.Date >= today),
-            UpcomingLeaves = deptRequests
-                .Where(r => r.Status == LeaveStatus.Approved && r.StartDate.Date >= today)
-                .OrderBy(r => r.StartDate)
-                .Take(10)
-                .ToList()
-        };
+            var deptRequests = _requests
+                .Where(r => r.Department.Equals(department.Trim(), StringComparison.OrdinalIgnoreCase))
+                .ToList();
 
-        return Task.FromResult(summary);
+            return new TeamLeaveSummaryDto
+            {
+                Department = department,
+                TotalEmployees = deptRequests.Select(r => r.EmployeeId).Distinct().Count(),
+                PendingCount = deptRequests.Count(r => r.Status == LeaveStatus.Pending),
+                ApprovedTodayCount = deptRequests.Count(r =>
+                    r.Status == LeaveStatus.Approved &&
+                    r.StartDate.Date <= today &&
+                    r.EndDate.Date >= today),
+                UpcomingLeaves = deptRequests
+                    .Where(r => r.Status == LeaveStatus.Approved && r.StartDate.Date >= today)
+                    .OrderBy(r => r.StartDate)
+                    .Take(10)
+                    .ToList()
+            };
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 }

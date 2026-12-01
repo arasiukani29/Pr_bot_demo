@@ -4,7 +4,8 @@ namespace DummyLoginApi.Services;
 
 public class LeaveBalanceService : ILeaveBalanceService
 {
-    private readonly Dictionary<string, List<LeaveBalanceDto>> _balances = new();
+    private readonly Dictionary<string, List<LeaveBalanceDto>> _balances = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _lock = new();
 
     public LeaveBalanceService()
     {
@@ -34,98 +35,135 @@ public class LeaveBalanceService : ILeaveBalanceService
         };
     }
 
+    private List<LeaveBalanceDto> GetOrCreateYearEntries(string employeeId, int year)
+    {
+        var normalizedId = employeeId.Trim();
+        if (!_balances.TryGetValue(normalizedId, out var list))
+        {
+            list = new List<LeaveBalanceDto>();
+            _balances[normalizedId] = list;
+        }
+
+        if (!list.Any(b => b.Year == year))
+        {
+            list.AddRange(CreateDefaultEntries(normalizedId, year));
+        }
+
+        return list;
+    }
+
     public Task<List<LeaveBalanceDto>> GetBalancesByEmployeeAsync(string employeeId, int year)
     {
-        if (!_balances.TryGetValue(employeeId, out var list))
+        lock (_lock)
         {
-            list = CreateDefaultEntries(employeeId, year);
-            _balances[employeeId] = list;
-        }
-
-        var result = list.Where(b => b.Year == year).ToList();
-        return Task.FromResult(result);
-    }
-
-    public async Task<LeaveBalanceDto?> GetBalanceAsync(string employeeId, LeaveType leaveType, int year)
-    {
-        var balances = await GetBalancesByEmployeeAsync(employeeId, year);
-        return balances.FirstOrDefault(b => b.LeaveType == leaveType);
-    }
-
-    public async Task<bool> HasSufficientBalanceAsync(string employeeId, LeaveType leaveType, int year, int requestedDays)
-    {
-        if (leaveType == LeaveType.Unpaid)
-        {
-            return true;
-        }
-
-        var balance = await GetBalanceAsync(employeeId, leaveType, year);
-        if (balance == null)
-        {
-            return false;
-        }
-
-        return (balance.RemainingDays - balance.PendingDays) >= requestedDays;
-    }
-
-    public async Task ReservePendingDaysAsync(string employeeId, LeaveType leaveType, int year, int days)
-    {
-        var balance = await GetBalanceAsync(employeeId, leaveType, year);
-        if (balance != null)
-        {
-            balance.PendingDays += days;
+            var list = GetOrCreateYearEntries(employeeId, year);
+            var result = list.Where(b => b.Year == year).ToList();
+            return Task.FromResult(result);
         }
     }
 
-    public async Task ReleasePendingDaysAsync(string employeeId, LeaveType leaveType, int year, int days)
+    public Task<LeaveBalanceDto?> GetBalanceAsync(string employeeId, LeaveType leaveType, int year)
     {
-        var balance = await GetBalanceAsync(employeeId, leaveType, year);
-        if (balance != null)
+        lock (_lock)
         {
-            balance.PendingDays = Math.Max(0, balance.PendingDays - days);
+            var list = GetOrCreateYearEntries(employeeId, year);
+            var balance = list.FirstOrDefault(b => b.Year == year && b.LeaveType == leaveType);
+            return Task.FromResult(balance);
         }
     }
 
-    public async Task DeductApprovedDaysAsync(string employeeId, LeaveType leaveType, int year, int days)
+    public Task<bool> TryReservePendingDaysAsync(string employeeId, LeaveType leaveType, int year, int days)
     {
-        var balance = await GetBalanceAsync(employeeId, leaveType, year);
-        if (balance != null)
+        lock (_lock)
         {
-            balance.PendingDays = Math.Max(0, balance.PendingDays - days);
-            balance.UsedDays += days;
-        }
-    }
-
-    public async Task RestoreApprovedDaysAsync(string employeeId, LeaveType leaveType, int year, int days)
-    {
-        var balance = await GetBalanceAsync(employeeId, leaveType, year);
-        if (balance != null)
-        {
-            balance.UsedDays = Math.Max(0, balance.UsedDays - days);
-        }
-    }
-
-    public async Task<LeaveBalanceDto> AdjustBalanceAsync(AdjustLeaveBalanceDto dto)
-    {
-        var balance = await GetBalanceAsync(dto.EmployeeId, dto.LeaveType, dto.Year);
-        if (balance == null)
-        {
-            balance = new LeaveBalanceDto
+            var list = GetOrCreateYearEntries(employeeId, year);
+            var balance = list.FirstOrDefault(b => b.Year == year && b.LeaveType == leaveType);
+            if (balance == null)
             {
-                EmployeeId = dto.EmployeeId,
-                LeaveType = dto.LeaveType,
-                Year = dto.Year,
-                EntitledDays = Math.Max(0, dto.AdjustmentDays),
-                UsedDays = 0,
-                PendingDays = 0
-            };
-            _balances[dto.EmployeeId].Add(balance);
+                return Task.FromResult(false);
+            }
+
+            if (leaveType != LeaveType.Unpaid && (balance.RemainingDays - balance.PendingDays) < days)
+            {
+                return Task.FromResult(false);
+            }
+
+            balance.PendingDays += days;
+            return Task.FromResult(true);
         }
-        else
+    }
+
+    public Task ReleasePendingDaysAsync(string employeeId, LeaveType leaveType, int year, int days)
+    {
+        lock (_lock)
         {
-            balance.EntitledDays += dto.AdjustmentDays;
+            var list = GetOrCreateYearEntries(employeeId, year);
+            var balance = list.FirstOrDefault(b => b.Year == year && b.LeaveType == leaveType);
+            if (balance != null)
+            {
+                balance.PendingDays = Math.Max(0, balance.PendingDays - days);
+            }
         }
 
-        return balance;
+        return Task.CompletedTask;
+    }
+
+    public Task DeductApprovedDaysAsync(string employeeId, LeaveType leaveType, int year, int days)
+    {
+        lock (_lock)
+        {
+            var list = GetOrCreateYearEntries(employeeId, year);
+            var balance = list.FirstOrDefault(b => b.Year == year && b.LeaveType == leaveType);
+            if (balance != null)
+            {
+                balance.PendingDays = Math.Max(0, balance.PendingDays - days);
+                balance.UsedDays += days;
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task RestoreApprovedDaysAsync(string employeeId, LeaveType leaveType, int year, int days)
+    {
+        lock (_lock)
+        {
+            var list = GetOrCreateYearEntries(employeeId, year);
+            var balance = list.FirstOrDefault(b => b.Year == year && b.LeaveType == leaveType);
+            if (balance != null)
+            {
+                balance.UsedDays = Math.Max(0, balance.UsedDays - days);
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task<LeaveBalanceDto> AdjustBalanceAsync(AdjustLeaveBalanceDto dto)
+    {
+        lock (_lock)
+        {
+            var list = GetOrCreateYearEntries(dto.EmployeeId, dto.Year);
+            var balance = list.FirstOrDefault(b => b.Year == dto.Year && b.LeaveType == dto.LeaveType);
+            if (balance == null)
+            {
+                balance = new LeaveBalanceDto
+                {
+                    EmployeeId = dto.EmployeeId.Trim(),
+                    LeaveType = dto.LeaveType,
+                    Year = dto.Year,
+                    EntitledDays = Math.Max(0, dto.AdjustmentDays),
+                    UsedDays = 0,
+                    PendingDays = 0
+                };
+                list.Add(balance);
+            }
+            else
+            {
+                balance.EntitledDays += dto.AdjustmentDays;
+            }
+
+            return Task.FromResult(balance);
+        }
     }
 }
