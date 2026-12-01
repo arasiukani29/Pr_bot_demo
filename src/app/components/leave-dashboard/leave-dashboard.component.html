@@ -1,0 +1,125 @@
+<div class="leave-dashboard">
+  <header class="dashboard-header">
+    <div>
+      <h1>Leave Management</h1>
+      <p class="subtitle">Department: {{ currentDepartment }} &middot; Employee: {{ currentEmployeeId }}</p>
+    </div>
+    <button type="button" class="btn-primary" (click)="showRequestModal = !showRequestModal">
+      {{ showRequestModal ? 'Close Form' : 'New Leave Request' }}
+    </button>
+  </header>
+
+  <div *ngIf="errorMessage" class="alert-error">{{ errorMessage }}</div>
+
+  <section class="summary-grid" *ngIf="teamSummary">
+    <div class="summary-card">
+      <span class="label">Pending Approvals</span>
+      <span class="value">{{ teamSummary.pendingCount }}</span>
+    </div>
+    <div class="summary-card">
+      <span class="label">On Leave Today</span>
+      <span class="value">{{ teamSummary.approvedTodayCount }}</span>
+    </div>
+    <div class="summary-card">
+      <span class="label">Upcoming Team Leaves</span>
+      <span class="value">{{ teamSummary.upcomingLeaves.length }}</span>
+    </div>
+  </section>
+
+  <section class="balances-section">
+    <h2>My Leave Balances</h2>
+    <div class="balance-cards">
+      <div class="balance-card" *ngFor="let bal of balances">
+        <div class="balance-type">{{ bal.leaveType }}</div>
+        <div class="balance-remaining">{{ bal.remainingDays }} days left</div>
+        <div class="balance-meta">
+          Used: {{ bal.usedDays }} &middot; Pending: {{ bal.pendingDays }} &middot; Total: {{ bal.entitledDays }}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section *ngIf="showRequestModal" class="form-drawer">
+    <app-leave-request-form
+      [employeeId]="currentEmployeeId"
+      [department]="currentDepartment"
+      [balances]="balances"
+      (submitted)="onRequestCreated()"
+      (cancelled)="showRequestModal = false">
+    </app-leave-request-form>
+  </section>
+
+  <section class="requests-section">
+    <div class="section-toolbar">
+      <h2>Leave Requests</h2>
+      <div class="filters">
+        <select aria-label="Leave status" [(ngModel)]="filter.status" (change)="onFilterChange()">
+          <option *ngFor="let s of statuses" [value]="s">{{ s || 'All Statuses' }}</option>
+        </select>
+        <select aria-label="Leave type" [(ngModel)]="filter.leaveType" (change)="onFilterChange()">
+          <option *ngFor="let t of leaveTypes" [value]="t">{{ t || 'All Types' }}</option>
+        </select>
+      </div>
+    </div>
+
+    <div *ngIf="isLoading" class="loading-state">Loading leave requests...</div>
+
+    <table class="requests-table" *ngIf="!isLoading && requests.length > 0">
+      <thead>
+        <tr>
+          <th>Employee</th>
+          <th>Type</th>
+          <th>Dates</th>
+          <th>Duration</th>
+          <th>Reason</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let req of requests">
+          <td>
+            <strong>{{ req.employeeName }}</strong>
+            <div class="muted">{{ req.employeeId }}</div>
+          </td>
+          <td>{{ req.leaveType }}</td>
+          <td>{{ req.startDate | date: 'mediumDate' }} - {{ req.endDate | date: 'mediumDate' }}</td>
+          <td>{{ req.startDate | leaveDuration: req.endDate }}</td>
+          <td class="reason-cell">{{ req.reason }}</td>
+          <td>
+            <span class="status-badge" [ngClass]="'status-' + req.status.toLowerCase()">
+              {{ req.status }}
+            </span>
+          </td>
+          <td class="actions-cell">
+            <button
+              *ngIf="req.status === 'Pending'"
+              type="button"
+              class="btn-approve"
+              (click)="onApprove(req)">
+              Approve
+            </button>
+            <button
+              *ngIf="req.status === 'Pending'"
+              type="button"
+              class="btn-reject"
+              (click)="onReject(req)">
+              Reject
+            </button>
+            <button
+              *ngIf="req.status === 'Pending' || req.status === 'Approved'"
+              type="button"
+              class="btn-cancel"
+              (click)="onCancel(req)">
+              Cancel
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div *ngIf="!isLoading && requests.length === 0" class="empty-state">
+      No leave requests match the selected filters.
+    </div>
+  </section>
+</div>

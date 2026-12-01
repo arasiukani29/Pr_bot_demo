@@ -5,15 +5,18 @@ using System.Security.Cryptography;
 using System.Text;
 using DummyLoginApi.Models;
 
-public class AuthService : IAuthService
+public class AuthService(TokenSigner signer) : IAuthService
 {
-    // In-memory dummy users storage (thread-safe read-only collection)
-    private static readonly IReadOnlyCollection<(string Username, string Password)> DummyUsers = new List<(string Username, string Password)>
-    {
-        ("admin", "admin123"),
-        ("user", "password123"),
-        ("demo", "demo@123")
-    }.AsReadOnly();
+    private sealed record Account(string Username, string Password, string EmployeeId, string Role, string Department);
+    private static readonly Account[] Accounts =
+    [
+        new("admin", "admin123", "MGR-201", "Admin", "Engineering"),
+        new("user", "password123", "EMP-101", "Employee", "Engineering"),
+        new("demo", "demo@123", "EMP-102", "Employee", "Engineering")
+    ];
+
+    internal static string? DepartmentFor(string employeeId) =>
+        Accounts.FirstOrDefault(a => a.EmployeeId == employeeId)?.Department;
 
     public LoginResponseDto Authenticate(LoginRequestDto request)
     {
@@ -28,7 +31,7 @@ public class AuthService : IAuthService
             };
         }
 
-        var matchedUser = DummyUsers.FirstOrDefault(u =>
+        var matchedUser = Accounts.FirstOrDefault(u =>
             string.Equals(u.Username, request.Username.Trim(), StringComparison.OrdinalIgnoreCase));
 
         if (matchedUser == default || !SecureStringEquals(matchedUser.Password, request.Password))
@@ -40,14 +43,14 @@ public class AuthService : IAuthService
             };
         }
 
-        // Generate cryptographically secure session/bearer token
-        var dummyToken = $"dummy-jwt-token-{Guid.NewGuid()}-{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
-
         return new LoginResponseDto
         {
             Success = true,
             Message = "Login successful.",
-            Token = dummyToken,
+            Token = signer.Issue(matchedUser.EmployeeId, matchedUser.Role),
+            EmployeeId = matchedUser.EmployeeId,
+            Department = matchedUser.Department,
+            Role = matchedUser.Role,
             Username = matchedUser.Username
         };
     }
