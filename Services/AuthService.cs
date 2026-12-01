@@ -9,7 +9,8 @@ using DummyLoginApi.Models;
 public class AuthService : IAuthService
 {
     private static readonly TimeSpan TokenLifetime = TimeSpan.FromHours(1);
-    private static readonly ConcurrentDictionary<string, (string Username, DateTimeOffset ExpiresAt)> _issuedTokens = new();
+    private readonly ConcurrentDictionary<string, (string Username, DateTimeOffset ExpiresAt)> _issuedTokens = new();
+
     // In-memory dummy users storage (thread-safe read-only collection)
     private static readonly IReadOnlyCollection<(string Username, string Password)> DummyUsers = new List<(string Username, string Password)>
     {
@@ -17,6 +18,27 @@ public class AuthService : IAuthService
         ("user", "password123"),
         ("demo", "demo@123")
     }.AsReadOnly();
+
+    private readonly TimeProvider _timeProvider;
+
+    public AuthService(TimeProvider timeProvider)
+    {
+        _timeProvider = timeProvider;
+    }
+
+    internal int IssuedTokenCount => _issuedTokens.Count;
+
+    internal void RemoveExpiredTokens()
+    {
+        var now = _timeProvider.GetUtcNow();
+        foreach (var entry in _issuedTokens)
+        {
+            if (entry.Value.ExpiresAt <= now)
+            {
+                _issuedTokens.TryRemove(entry);
+            }
+        }
+    }
 
     public LoginResponseDto Authenticate(LoginRequestDto request)
     {
@@ -44,8 +66,9 @@ public class AuthService : IAuthService
         }
 
         // Generate cryptographically secure session/bearer token
-        var dummyToken = $"dummy-jwt-token-{Guid.NewGuid()}-{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
-        _issuedTokens[dummyToken] = (matchedUser.Username, DateTimeOffset.UtcNow.Add(TokenLifetime));
+        var now = _timeProvider.GetUtcNow();
+        var dummyToken = $"dummy-jwt-token-{Guid.NewGuid()}-{now.ToUnixTimeSeconds()}";
+        _issuedTokens[dummyToken] = (matchedUser.Username, now.Add(TokenLifetime));
 
         return new LoginResponseDto
         {
@@ -69,7 +92,7 @@ public class AuthService : IAuthService
             return false;
         }
 
-        if (entry.ExpiresAt <= DateTimeOffset.UtcNow)
+        if (entry.ExpiresAt <= _timeProvider.GetUtcNow())
         {
             _issuedTokens.TryRemove(token, out _);
             return false;
