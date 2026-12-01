@@ -7,12 +7,16 @@ namespace DummyLoginApi.Services;
 
 public class BearerTokenAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
+    private readonly IAuthService _authService;
+
     public BearerTokenAuthenticationHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,
-        UrlEncoder encoder)
+        UrlEncoder encoder,
+        IAuthService authService)
         : base(options, logger, encoder)
     {
+        _authService = authService ?? throw new ArgumentNullException(nameof(authService));
     }
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
@@ -29,15 +33,15 @@ public class BearerTokenAuthenticationHandler : AuthenticationHandler<Authentica
         }
 
         var token = header["Bearer ".Length..].Trim();
-        if (!token.StartsWith("dummy-jwt-token-", StringComparison.Ordinal) || token.Length <= "dummy-jwt-token-".Length)
+        if (!_authService.TryValidateToken(token, out var username) || string.IsNullOrEmpty(username))
         {
             return Task.FromResult(AuthenticateResult.Fail("Invalid or expired token."));
         }
 
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, token),
-            new Claim(ClaimTypes.Name, "authenticated-user")
+            new Claim(ClaimTypes.NameIdentifier, username),
+            new Claim(ClaimTypes.Name, username)
         };
 
         var identity = new ClaimsIdentity(claims, Scheme.Name);

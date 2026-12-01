@@ -1,12 +1,15 @@
 namespace DummyLoginApi.Services;
 
 using System.Buffers;
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using DummyLoginApi.Models;
 
 public class AuthService : IAuthService
 {
+    private static readonly TimeSpan TokenLifetime = TimeSpan.FromHours(1);
+    private static readonly ConcurrentDictionary<string, (string Username, DateTimeOffset ExpiresAt)> _issuedTokens = new();
     // In-memory dummy users storage (thread-safe read-only collection)
     private static readonly IReadOnlyCollection<(string Username, string Password)> DummyUsers = new List<(string Username, string Password)>
     {
@@ -42,6 +45,7 @@ public class AuthService : IAuthService
 
         // Generate cryptographically secure session/bearer token
         var dummyToken = $"dummy-jwt-token-{Guid.NewGuid()}-{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+        _issuedTokens[dummyToken] = (matchedUser.Username, DateTimeOffset.UtcNow.Add(TokenLifetime));
 
         return new LoginResponseDto
         {
@@ -50,6 +54,29 @@ public class AuthService : IAuthService
             Token = dummyToken,
             Username = matchedUser.Username
         };
+    }
+
+    public bool TryValidateToken(string token, out string? username)
+    {
+        username = null;
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return false;
+        }
+
+        if (!_issuedTokens.TryGetValue(token, out var entry))
+        {
+            return false;
+        }
+
+        if (entry.ExpiresAt <= DateTimeOffset.UtcNow)
+        {
+            _issuedTokens.TryRemove(token, out _);
+            return false;
+        }
+
+        username = entry.Username;
+        return true;
     }
 
     private static bool SecureStringEquals(string a, string b)
