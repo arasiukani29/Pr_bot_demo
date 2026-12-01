@@ -19,6 +19,20 @@ public class InvoiceServiceTests
         Assert.Equal(0.01m, invoice.Subtotal);
         Assert.Equal(0.01m, invoice.DiscountTotal);
         Assert.Equal(0m, invoice.TaxAmount);
+        Assert.Equal("Paid", invoice.Status);
+    }
+
+    [Fact]
+    public void CreateInvoice_NullItem_ThrowsArgumentException()
+    {
+        var service = new InvoiceService();
+        var request = new CreateInvoiceRequestDto
+        {
+            TaxRate = 0m,
+            Items = [null!]
+        };
+
+        Assert.Throws<ArgumentException>(() => service.CreateInvoice(request, "test-owner"));
     }
 
     [Fact]

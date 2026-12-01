@@ -22,6 +22,11 @@ public class InvoiceService : IInvoiceService
 
         foreach (var item in request.Items)
         {
+            if (item is null)
+            {
+                throw new ArgumentException("Invoice items cannot be null.", nameof(request));
+            }
+
             if (item.Quantity <= 0)
             {
                 throw new ArgumentException("Item quantity must be greater than zero.", nameof(request));
@@ -61,7 +66,7 @@ public class InvoiceService : IInvoiceService
                 TaxAmount = taxAmount,
                 TotalAmount = totalAmount,
                 PaidAmount = 0m,
-                Status = "Pending",
+                Status = totalAmount == 0m ? "Paid" : "Pending",
                 CreatedAt = DateTime.UtcNow
             };
 
