@@ -54,6 +54,14 @@ export class LeaveRequestService {
     return this.http.get<TeamLeaveSummary>(`${this.baseUrl}/leaverequests/team-summary`, { params });
   }
 
+  getMyBalances(year?: number): Observable<LeaveBalance[]> {
+    let params = new HttpParams();
+    if (year) {
+      params = params.set('year', year.toString());
+    }
+    return this.http.get<LeaveBalance[]>(`${this.baseUrl}/leavebalances/me`, { params });
+  }
+
   getEmployeeBalances(employeeId: string, year?: number): Observable<LeaveBalance[]> {
     let params = new HttpParams();
     if (year) {

@@ -21,9 +21,9 @@ export class LeaveDashboardComponent implements OnInit, OnDestroy {
   private requestsSubscription?: Subscription;
   private activeRequestsLoadId = 0;
 
-  currentEmployeeId = 'EMP-101';
+  currentEmployeeId = '';
   currentDepartment = 'Engineering';
-  approverId = 'MGR-201';
+  approverId = '';
 
   requests: LeaveRequest[] = [];
   balances: LeaveBalance[] = [];
@@ -101,14 +101,20 @@ export class LeaveDashboardComponent implements OnInit, OnDestroy {
   }
 
   loadBalances(): void {
-    this.leaveService.getEmployeeBalances(this.currentEmployeeId).subscribe({
-      next: (data) => {
-        this.balances = data;
-      },
-      error: () => {
-        this.errorMessage = 'Failed to load leave balances.';
-      }
-    });
+    this.leaveService
+      .getMyBalances()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (data) => {
+          this.balances = data;
+          if (data.length > 0) {
+            this.currentEmployeeId = data[0].employeeId;
+          }
+        },
+        error: () => {
+          this.errorMessage = 'Failed to load leave balances.';
+        }
+      });
   }
 
   loadTeamSummary(): void {

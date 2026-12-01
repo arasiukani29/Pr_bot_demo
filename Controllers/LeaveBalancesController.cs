@@ -25,6 +25,19 @@ public class LeaveBalancesController : ControllerBase
     private string? CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
     private bool IsPrivileged => User.IsInRole("Manager") || User.IsInRole("Admin");
 
+    [HttpGet("me")]
+    public async Task<ActionResult<List<LeaveBalanceDto>>> GetMyBalances([FromQuery] int? year)
+    {
+        if (string.IsNullOrWhiteSpace(CurrentUserId))
+        {
+            return Unauthorized();
+        }
+
+        var targetYear = year ?? DateTime.UtcNow.Year;
+        var balances = await _balanceService.GetBalancesByEmployeeAsync(CurrentUserId, targetYear);
+        return Ok(balances);
+    }
+
     [HttpGet("{employeeId}")]
     public async Task<ActionResult<List<LeaveBalanceDto>>> GetEmployeeBalances(
         string employeeId,
