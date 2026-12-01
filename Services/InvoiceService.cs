@@ -5,17 +5,40 @@ namespace DummyLoginApi.Services;
 public class InvoiceService : IInvoiceService
 {
     private static readonly Dictionary<int, InvoiceResponseDto> _invoices = new();
+    private static readonly object _sync = new();
     private static int _nextId = 1;
 
-    public InvoiceResponseDto CreateInvoice(CreateInvoiceRequestDto request)
+    public InvoiceResponseDto CreateInvoice(CreateInvoiceRequestDto request, string ownerId)
     {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.TaxRate < 0m)
+        {
+            throw new ArgumentException("Tax rate cannot be negative.", nameof(request));
+        }
+
         decimal subtotal = 0m;
         decimal discountTotal = 0m;
 
         foreach (var item in request.Items)
         {
+            if (item.Quantity <= 0)
+            {
+                throw new ArgumentException("Item quantity must be greater than zero.", nameof(request));
+            }
+
+            if (item.UnitPrice < 0m)
+            {
+                throw new ArgumentException("Item unit price cannot be negative.", nameof(request));
+            }
+
+            if (item.DiscountPercent < 0 || item.DiscountPercent > 100)
+            {
+                throw new ArgumentException("Discount percent must be between 0 and 100.", nameof(request));
+            }
+
             var lineTotal = item.Quantity * item.UnitPrice;
-            var lineDiscount = lineTotal * (item.DiscountPercent / 100);
+            var lineDiscount = Math.Round(lineTotal * (item.DiscountPercent / 100m), 2);
 
             subtotal += lineTotal;
             discountTotal += lineDiscount;
@@ -25,47 +48,100 @@ public class InvoiceService : IInvoiceService
         var taxAmount = Math.Round(taxableAmount * request.TaxRate, 2);
         var totalAmount = taxableAmount + taxAmount;
 
-        var id = _nextId++;
-        var invoice = new InvoiceResponseDto
+        lock (_sync)
         {
-            Id = id,
-            CustomerId = request.CustomerId,
-            Subtotal = subtotal,
-            DiscountTotal = discountTotal,
-            TaxAmount = taxAmount,
-            TotalAmount = totalAmount,
-            PaidAmount = 0m,
-            Status = "Pending",
-            CreatedAt = DateTime.UtcNow
-        };
+            var id = _nextId++;
+            var invoice = new InvoiceResponseDto
+            {
+                Id = id,
+                CustomerId = request.CustomerId,
+                OwnerId = ownerId,
+                Subtotal = subtotal,
+                DiscountTotal = discountTotal,
+                TaxAmount = taxAmount,
+                TotalAmount = totalAmount,
+                PaidAmount = 0m,
+                Status = "Pending",
+                CreatedAt = DateTime.UtcNow
+            };
 
-        _invoices[id] = invoice;
-        return invoice;
+            _invoices[id] = invoice;
+            return CloneInvoice(invoice);
+        }
     }
 
     public InvoiceResponseDto? GetInvoiceById(int id)
     {
-        return _invoices.TryGetValue(id, out var invoice) ? invoice : null;
-    }
-
-    public IReadOnlyList<InvoiceResponseDto> GetInvoicesForCustomer(int customerId)
-    {
-        return _invoices.Values
-            .Where(i => i.CustomerId == customerId)
-            .ToList();
-    }
-
-    public InvoiceResponseDto RecordPayment(int invoiceId, PaymentRequestDto payment)
-    {
-        var invoice = _invoices[invoiceId];
-
-        invoice.PaidAmount += payment.Amount;
-
-        if (invoice.PaidAmount >= invoice.TotalAmount)
+        lock (_sync)
         {
-            invoice.Status = "Paid";
+            return _invoices.TryGetValue(id, out var invoice) ? CloneInvoice(invoice) : null;
+        }
+    }
+
+    public IReadOnlyList<InvoiceResponseDto> GetInvoicesForCustomer(int customerId, string ownerId)
+    {
+        lock (_sync)
+        {
+            return _invoices.Values
+                .Where(i => i.CustomerId == customerId && string.Equals(i.OwnerId, ownerId, StringComparison.Ordinal))
+                .Select(CloneInvoice)
+                .ToList();
+        }
+    }
+
+    public InvoiceResponseDto? RecordPayment(int invoiceId, PaymentRequestDto payment, string ownerId)
+    {
+        ArgumentNullException.ThrowIfNull(payment);
+
+        if (payment.Amount <= 0m)
+        {
+            throw new ArgumentException("Payment amount must be greater than zero.", nameof(payment));
         }
 
-        return invoice;
+        lock (_sync)
+        {
+            if (!_invoices.TryGetValue(invoiceId, out var invoice))
+            {
+                return null;
+            }
+
+            if (!string.Equals(invoice.OwnerId, ownerId, StringComparison.Ordinal))
+            {
+                throw new UnauthorizedAccessException("You do not have permission to pay this invoice.");
+            }
+
+            if (string.Equals(invoice.Status, "Paid", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("Invoice is already paid.");
+            }
+
+            if (invoice.PaidAmount + payment.Amount > invoice.TotalAmount)
+            {
+                throw new ArgumentException("Payment exceeds the remaining invoice balance.", nameof(payment));
+            }
+
+            invoice.PaidAmount += payment.Amount;
+
+            if (invoice.PaidAmount >= invoice.TotalAmount)
+            {
+                invoice.Status = "Paid";
+            }
+
+            return CloneInvoice(invoice);
+        }
     }
+
+    private static InvoiceResponseDto CloneInvoice(InvoiceResponseDto source) => new()
+    {
+        Id = source.Id,
+        CustomerId = source.CustomerId,
+        OwnerId = source.OwnerId,
+        Subtotal = source.Subtotal,
+        DiscountTotal = source.DiscountTotal,
+        TaxAmount = source.TaxAmount,
+        TotalAmount = source.TotalAmount,
+        PaidAmount = source.PaidAmount,
+        Status = source.Status,
+        CreatedAt = source.CreatedAt
+    };
 }

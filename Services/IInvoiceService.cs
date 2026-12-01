@@ -4,8 +4,8 @@ namespace DummyLoginApi.Services;
 
 public interface IInvoiceService
 {
-    InvoiceResponseDto CreateInvoice(CreateInvoiceRequestDto request);
+    InvoiceResponseDto CreateInvoice(CreateInvoiceRequestDto request, string ownerId);
     InvoiceResponseDto? GetInvoiceById(int id);
-    IReadOnlyList<InvoiceResponseDto> GetInvoicesForCustomer(int customerId);
-    InvoiceResponseDto RecordPayment(int invoiceId, PaymentRequestDto payment);
+    IReadOnlyList<InvoiceResponseDto> GetInvoicesForCustomer(int customerId, string ownerId);
+    InvoiceResponseDto? RecordPayment(int invoiceId, PaymentRequestDto payment, string ownerId);
 }

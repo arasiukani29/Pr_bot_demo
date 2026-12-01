@@ -1,10 +1,13 @@
+using System.Security.Claims;
 using DummyLoginApi.Models;
 using DummyLoginApi.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DummyLoginApi.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/[controller]")]
 public class InvoicesController : ControllerBase
 {
@@ -23,28 +26,92 @@ public class InvoicesController : ControllerBase
             return BadRequest("Invoice must contain at least one item.");
         }
 
-        var created = _invoiceService.CreateInvoice(request);
-        return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
+        var ownerId = GetCallerId();
+        if (ownerId is null)
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var created = _invoiceService.CreateInvoice(request, ownerId);
+            return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
     }
 
     [HttpGet("{id:int}")]
     public IActionResult GetById(int id)
     {
+        var ownerId = GetCallerId();
+        if (ownerId is null)
+        {
+            return Unauthorized();
+        }
+
         var invoice = _invoiceService.GetInvoiceById(id);
+        if (invoice is null)
+        {
+            return NotFound();
+        }
+
+        if (!string.Equals(invoice.OwnerId, ownerId, StringComparison.Ordinal))
+        {
+            return Forbid();
+        }
+
         return Ok(invoice);
     }
 
     [HttpGet("customer/{customerId:int}")]
     public IActionResult GetByCustomer(int customerId)
     {
-        var invoices = _invoiceService.GetInvoicesForCustomer(customerId);
+        var ownerId = GetCallerId();
+        if (ownerId is null)
+        {
+            return Unauthorized();
+        }
+
+        var invoices = _invoiceService.GetInvoicesForCustomer(customerId, ownerId);
         return Ok(invoices);
     }
 
     [HttpPost("{id:int}/payments")]
     public IActionResult RecordPayment(int id, [FromBody] PaymentRequestDto payment)
     {
-        var updated = _invoiceService.RecordPayment(id, payment);
-        return Ok(updated);
+        var ownerId = GetCallerId();
+        if (ownerId is null)
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var updated = _invoiceService.RecordPayment(id, payment, ownerId);
+            if (updated is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(updated);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(ex.Message);
+        }
     }
+
+    private string? GetCallerId() =>
+        User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.Identity?.Name;
 }

@@ -25,6 +25,7 @@ public class InvoiceResponseDto
 {
     public int Id { get; set; }
     public int CustomerId { get; set; }
+    public string OwnerId { get; set; } = string.Empty;
     public decimal Subtotal { get; set; }
     public decimal DiscountTotal { get; set; }
     public decimal TaxAmount { get; set; }
