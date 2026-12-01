@@ -53,10 +53,10 @@
     <div class="section-toolbar">
       <h2>Leave Requests</h2>
       <div class="filters">
-        <select [(ngModel)]="filter.status" (change)="onFilterChange()">
+        <select aria-label="Leave status" [(ngModel)]="filter.status" (change)="onFilterChange()">
           <option *ngFor="let s of statuses" [value]="s">{{ s || 'All Statuses' }}</option>
         </select>
-        <select [(ngModel)]="filter.leaveType" (change)="onFilterChange()">
+        <select aria-label="Leave type" [(ngModel)]="filter.leaveType" (change)="onFilterChange()">
           <option *ngFor="let t of leaveTypes" [value]="t">{{ t || 'All Types' }}</option>
         </select>
       </div>

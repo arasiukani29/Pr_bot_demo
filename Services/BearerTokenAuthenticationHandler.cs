@@ -10,20 +10,16 @@ namespace DummyLoginApi.Services;
 
 public class BearerTokenAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
-    private static readonly byte[] EphemeralKey = RandomNumberGenerator.GetBytes(32);
-    private readonly byte[] _signingKey;
+    private readonly TokenSigner _signer;
 
     public BearerTokenAuthenticationHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,
         UrlEncoder encoder,
-        IConfiguration configuration)
+        TokenSigner signer)
         : base(options, logger, encoder)
     {
-        var configuredKey = configuration["Auth:SigningKey"];
-        _signingKey = !string.IsNullOrWhiteSpace(configuredKey)
-            ? Encoding.UTF8.GetBytes(configuredKey)
-            : EphemeralKey;
+        _signer = signer;
     }
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
@@ -58,8 +54,7 @@ public class BearerTokenAuthenticationHandler : AuthenticationHandler<Authentica
             return Task.FromResult(AuthenticateResult.Fail("Invalid token encoding."));
         }
 
-        using var hmac = new HMACSHA256(_signingKey);
-        var expectedSignature = hmac.ComputeHash(Encoding.UTF8.GetBytes(segments[0]));
+        var expectedSignature = _signer.Sign(segments[0]);
         if (!CryptographicOperations.FixedTimeEquals(providedSignature, expectedSignature))
         {
             return Task.FromResult(AuthenticateResult.Fail("Invalid token signature."));
@@ -111,12 +106,5 @@ public class BearerTokenAuthenticationHandler : AuthenticationHandler<Authentica
         }
 
         return Convert.FromBase64String(padded);
-    }
-
-    private sealed class TokenPayload
-    {
-        public string Sub { get; set; } = string.Empty;
-        public string Role { get; set; } = string.Empty;
-        public long Exp { get; set; }
     }
 }

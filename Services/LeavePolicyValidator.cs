@@ -69,6 +69,19 @@ public class LeavePolicyValidator
             result.Errors.Add("Employee ID is required.");
         }
 
+        if (dto.StartDate == DateTime.MinValue || dto.EndDate == DateTime.MinValue)
+        {
+            result.Errors.Add("Start and end dates are required.");
+            result.IsValid = false;
+            return result;
+        }
+        if (dto.StartDate.Year != dto.EndDate.Year)
+        {
+            result.Errors.Add("Leave dates must fall in the same calendar year.");
+            result.IsValid = false;
+            return result;
+        }
+
         if (dto.EndDate.Date < dto.StartDate.Date)
         {
             result.Errors.Add("End date cannot be earlier than start date.");

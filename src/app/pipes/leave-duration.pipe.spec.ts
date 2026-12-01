@@ -26,6 +26,10 @@ describe('LeaveDurationPipe', () => {
     expect(pipe.transform(start, '2026-13-01')).toBe('—');
   });
 
+  it('returns a placeholder for a reversed range', () => {
+    expect(pipe.transform(end, start)).toBe('—');
+  });
+
   it('formats a same-day range as 1 day', () => {
     expect(pipe.transform(start, start)).toBe('1 day');
   });

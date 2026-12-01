@@ -12,7 +12,7 @@ export class LeaveDurationPipe implements PipeTransform {
 
     const start = new Date(startDate).getTime();
     const end = new Date(endDate).getTime();
-    if (Number.isNaN(start) || Number.isNaN(end)) {
+    if (Number.isNaN(start) || Number.isNaN(end) || end < start) {
       return '—';
     }
 

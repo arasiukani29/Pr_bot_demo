@@ -127,6 +127,11 @@ public class LeaveRequestService : ILeaveRequestService
     public async Task<(LeaveRequestDto? Request, List<string> Errors)> CreateRequestAsync(CreateLeaveRequestDto dto)
     {
         var normalizedEmployeeId = dto.EmployeeId?.Trim() ?? string.Empty;
+        var department = AuthService.DepartmentFor(normalizedEmployeeId);
+        if (department is null)
+        {
+            return (null, new List<string> { "Unknown employee." });
+        }
         dto.EmployeeId = normalizedEmployeeId;
 
         await _gate.WaitAsync();
@@ -155,7 +160,7 @@ public class LeaveRequestService : ILeaveRequestService
                 Id = Guid.NewGuid(),
                 EmployeeId = normalizedEmployeeId,
                 EmployeeName = dto.EmployeeName.Trim(),
-                Department = dto.Department.Trim(),
+                Department = department,
                 LeaveType = dto.LeaveType,
                 StartDate = dto.StartDate.Date,
                 EndDate = dto.EndDate.Date,

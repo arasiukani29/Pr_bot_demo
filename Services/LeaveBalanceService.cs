@@ -57,7 +57,15 @@ public class LeaveBalanceService : ILeaveBalanceService
         lock (_lock)
         {
             var list = GetOrCreateYearEntries(employeeId, year);
-            var result = list.Where(b => b.Year == year).ToList();
+            var result = list.Where(b => b.Year == year).Select(b => new LeaveBalanceDto
+            {
+                EmployeeId = b.EmployeeId,
+                LeaveType = b.LeaveType,
+                Year = b.Year,
+                EntitledDays = b.EntitledDays,
+                UsedDays = b.UsedDays,
+                PendingDays = b.PendingDays
+            }).ToList();
             return Task.FromResult(result);
         }
     }

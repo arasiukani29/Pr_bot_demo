@@ -1,3 +1,4 @@
+import { AuthSession } from '../../services/auth-session';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -21,8 +22,8 @@ export class LeaveDashboardComponent implements OnInit, OnDestroy {
   private requestsSubscription?: Subscription;
   private activeRequestsLoadId = 0;
 
-  currentEmployeeId = '';
-  currentDepartment = 'Engineering';
+  get currentEmployeeId(): string { return this.session.user?.employeeId ?? ''; }
+  get currentDepartment(): string { return this.session.user?.department ?? ''; }
   approverId = '';
 
   requests: LeaveRequest[] = [];
@@ -41,7 +42,7 @@ export class LeaveDashboardComponent implements OnInit, OnDestroy {
   readonly statuses: (LeaveStatus | '')[] = ['', 'Pending', 'Approved', 'Rejected', 'Cancelled'];
   readonly leaveTypes: (LeaveType | '')[] = ['', 'Annual', 'Sick', 'Personal', 'Parental', 'Unpaid'];
 
-  constructor(private leaveService: LeaveRequestService) {}
+  constructor(private leaveService: LeaveRequestService, private session: AuthSession) {}
 
   ngOnInit(): void {
     this.loadDashboardData();
@@ -50,6 +51,7 @@ export class LeaveDashboardComponent implements OnInit, OnDestroy {
       .pipe(takeUntil(this.destroy$))
       .subscribe(() => {
         this.loadRequests(false);
+        this.loadBalances();
         this.loadTeamSummary();
       });
   }
@@ -107,9 +109,6 @@ export class LeaveDashboardComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (data) => {
           this.balances = data;
-          if (data.length > 0) {
-            this.currentEmployeeId = data[0].employeeId;
-          }
         },
         error: () => {
           this.errorMessage = 'Failed to load leave balances.';
@@ -118,6 +117,7 @@ export class LeaveDashboardComponent implements OnInit, OnDestroy {
   }
 
   loadTeamSummary(): void {
+    if (!['Manager', 'Admin'].includes(this.session.user?.role ?? '')) return;
     this.leaveService.getTeamSummary(this.currentDepartment).subscribe({
       next: (summary) => {
         this.teamSummary = summary;
