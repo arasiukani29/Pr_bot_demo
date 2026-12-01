@@ -10,7 +10,10 @@ builder.Services.AddAuthentication("Bearer")
 builder.Services.AddAuthorization();
 
 // Register application services
-builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<AuthService>();
+builder.Services.AddSingleton<IAuthService>(services => services.GetRequiredService<AuthService>());
+builder.Services.AddHostedService<IssuedTokenCleanupService>();
 builder.Services.AddScoped<IInvoiceService, InvoiceService>();
 
 // Configure CORS
