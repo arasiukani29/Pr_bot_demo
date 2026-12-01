@@ -37,7 +37,7 @@ public class InvoiceService : IInvoiceService
                 throw new ArgumentException("Discount percent must be between 0 and 100.", nameof(request));
             }
 
-            var lineTotal = item.Quantity * item.UnitPrice;
+            var lineTotal = Math.Round(item.Quantity * item.UnitPrice, 2);
             var lineDiscount = Math.Round(lineTotal * (item.DiscountPercent / 100m), 2);
 
             subtotal += lineTotal;

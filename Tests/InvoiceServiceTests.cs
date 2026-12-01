@@ -1,0 +1,59 @@
+using DummyLoginApi.Models;
+using DummyLoginApi.Services;
+using Xunit;
+
+namespace DummyLoginApi.Tests;
+
+public class InvoiceServiceTests
+{
+    [Fact]
+    public void CreateInvoice_FullDiscountOnFractionalCentLine_LeavesNoBalance()
+    {
+        var invoice = new InvoiceService().CreateInvoice(new CreateInvoiceRequestDto
+        {
+            TaxRate = 0m,
+            Items = [new() { Quantity = 1, UnitPrice = 0.006m, DiscountPercent = 100 }]
+        }, "test-owner");
+
+        Assert.Equal(0m, invoice.TotalAmount);
+        Assert.Equal(0.01m, invoice.Subtotal);
+        Assert.Equal(0.01m, invoice.DiscountTotal);
+        Assert.Equal(0m, invoice.TaxAmount);
+    }
+
+    [Fact]
+    public void CreateInvoice_FractionalCentLines_RoundsEachLineBeforeDiscounting()
+    {
+        var invoice = new InvoiceService().CreateInvoice(new CreateInvoiceRequestDto
+        {
+            Items =
+            [
+                new() { Quantity = 1, UnitPrice = 0.005m },
+                new() { Quantity = 1, UnitPrice = 0.014m, DiscountPercent = 40 }
+            ]
+        }, "test-owner");
+
+        Assert.Equal(0.01m, invoice.Subtotal);
+        Assert.Equal(0m, invoice.DiscountTotal);
+        Assert.Equal(0.01m, invoice.TotalAmount);
+    }
+
+    [Fact]
+    public void CreateInvoice_OrdinaryPartialDiscounts_PreservesDiscountAndTaxRounding()
+    {
+        var invoice = new InvoiceService().CreateInvoice(new CreateInvoiceRequestDto
+        {
+            TaxRate = 0.08m,
+            Items =
+            [
+                new() { Quantity = 3, UnitPrice = 1.15m, DiscountPercent = 10 },
+                new() { Quantity = 1, UnitPrice = 1.10m, DiscountPercent = 25 }
+            ]
+        }, "test-owner");
+
+        Assert.Equal(4.55m, invoice.Subtotal);
+        Assert.Equal(0.62m, invoice.DiscountTotal);
+        Assert.Equal(0.31m, invoice.TaxAmount);
+        Assert.Equal(4.24m, invoice.TotalAmount);
+    }
+}
