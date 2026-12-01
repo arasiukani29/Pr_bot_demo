@@ -1,7 +1,8 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { interval } from 'rxjs';
+import { Subject, Subscription, interval } from 'rxjs';
+import { takeUntil } from 'rxjs/operators';
 import { LeaveRequestService } from '../../services/leave-request.service';
 import { LeaveBalance, TeamLeaveSummary } from '../../models/leave-balance.model';
 import { LeaveRequest, LeaveRequestFilter, LeaveStatus, LeaveType } from '../../models/leave-request.model';
@@ -15,7 +16,11 @@ import { LeaveRequestFormComponent } from '../leave-request-form/leave-request-f
   templateUrl: './leave-dashboard.component.html',
   styleUrls: ['./leave-dashboard.component.css']
 })
-export class LeaveDashboardComponent implements OnInit {
+export class LeaveDashboardComponent implements OnInit, OnDestroy {
+  private readonly destroy$ = new Subject<void>();
+  private requestsSubscription?: Subscription;
+  private activeRequestsLoadId = 0;
+
   currentEmployeeId = 'EMP-101';
   currentDepartment = 'Engineering';
   approverId = 'MGR-201';
@@ -41,10 +46,18 @@ export class LeaveDashboardComponent implements OnInit {
   ngOnInit(): void {
     this.loadDashboardData();
 
-    interval(30000).subscribe(() => {
-      this.loadRequests();
-      this.loadTeamSummary();
-    });
+    interval(30000)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(() => {
+        this.loadRequests();
+        this.loadTeamSummary();
+      });
+  }
+
+  ngOnDestroy(): void {
+    this.requestsSubscription?.unsubscribe();
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 
   loadDashboardData(): void {
@@ -54,19 +67,30 @@ export class LeaveDashboardComponent implements OnInit {
   }
 
   loadRequests(): void {
+    this.requestsSubscription?.unsubscribe();
+    const loadId = ++this.activeRequestsLoadId;
     this.isLoading = true;
     this.errorMessage = '';
 
-    this.leaveService.getRequests(this.filter).subscribe({
-      next: (data) => {
-        this.requests = data;
-        this.isLoading = false;
-      },
-      error: () => {
-        this.errorMessage = 'Failed to load leave requests.';
-        this.isLoading = false;
-      }
-    });
+    this.requestsSubscription = this.leaveService
+      .getRequests(this.filter)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (data) => {
+          if (loadId !== this.activeRequestsLoadId) {
+            return;
+          }
+          this.requests = data;
+          this.isLoading = false;
+        },
+        error: () => {
+          if (loadId !== this.activeRequestsLoadId) {
+            return;
+          }
+          this.errorMessage = 'Failed to load leave requests.';
+          this.isLoading = false;
+        }
+      });
   }
 
   loadBalances(): void {

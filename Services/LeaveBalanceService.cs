@@ -96,6 +96,15 @@ public class LeaveBalanceService : ILeaveBalanceService
         }
     }
 
+    public async Task RestoreApprovedDaysAsync(string employeeId, LeaveType leaveType, int year, int days)
+    {
+        var balance = await GetBalanceAsync(employeeId, leaveType, year);
+        if (balance != null)
+        {
+            balance.UsedDays = Math.Max(0, balance.UsedDays - days);
+        }
+    }
+
     public async Task<LeaveBalanceDto> AdjustBalanceAsync(AdjustLeaveBalanceDto dto)
     {
         var balance = await GetBalanceAsync(dto.EmployeeId, dto.LeaveType, dto.Year);

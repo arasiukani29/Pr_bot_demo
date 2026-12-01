@@ -10,5 +10,6 @@ public interface ILeaveBalanceService
     Task ReservePendingDaysAsync(string employeeId, LeaveType leaveType, int year, int days);
     Task ReleasePendingDaysAsync(string employeeId, LeaveType leaveType, int year, int days);
     Task DeductApprovedDaysAsync(string employeeId, LeaveType leaveType, int year, int days);
+    Task RestoreApprovedDaysAsync(string employeeId, LeaveType leaveType, int year, int days);
     Task<LeaveBalanceDto> AdjustBalanceAsync(AdjustLeaveBalanceDto dto);
 }

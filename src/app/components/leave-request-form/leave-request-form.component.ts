@@ -55,15 +55,6 @@ export class LeaveRequestFormComponent {
       return;
     }
 
-    const start = new Date(this.startDate);
-    const end = new Date(this.endDate);
-    const requestedDays = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-
-    if (this.selectedBalance) {
-      this.selectedBalance.pendingDays += requestedDays;
-      this.selectedBalance.remainingDays -= requestedDays;
-    }
-
     const payload: CreateLeaveRequestPayload = {
       employeeId: this.employeeId,
       employeeName: this.employeeName,

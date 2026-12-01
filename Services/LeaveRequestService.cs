@@ -174,7 +174,7 @@ public class LeaveRequestService : ILeaveRequestService
     public async Task<bool> CancelRequestAsync(Guid id, string employeeId)
     {
         var request = _requests.FirstOrDefault(r => r.Id == id);
-        if (request == null || request.Status == LeaveStatus.Cancelled)
+        if (request == null || request.Status == LeaveStatus.Cancelled || request.Status == LeaveStatus.Rejected)
         {
             return false;
         }
@@ -182,6 +182,14 @@ public class LeaveRequestService : ILeaveRequestService
         if (request.Status == LeaveStatus.Pending)
         {
             await _balanceService.ReleasePendingDaysAsync(
+                request.EmployeeId,
+                request.LeaveType,
+                request.StartDate.Year,
+                request.TotalDays);
+        }
+        else if (request.Status == LeaveStatus.Approved)
+        {
+            await _balanceService.RestoreApprovedDaysAsync(
                 request.EmployeeId,
                 request.LeaveType,
                 request.StartDate.Year,
