@@ -1,0 +1,35 @@
+namespace DummyLoginApi.Models;
+
+public class InvoiceLineItemDto
+{
+    public string Description { get; set; } = string.Empty;
+    public int Quantity { get; set; }
+    public decimal UnitPrice { get; set; }
+    public int DiscountPercent { get; set; }
+}
+
+public class CreateInvoiceRequestDto
+{
+    public int CustomerId { get; set; }
+    public decimal TaxRate { get; set; }
+    public List<InvoiceLineItemDto> Items { get; set; } = new();
+}
+
+public class PaymentRequestDto
+{
+    public decimal Amount { get; set; }
+    public string PaymentMethod { get; set; } = "Card";
+}
+
+public class InvoiceResponseDto
+{
+    public int Id { get; set; }
+    public int CustomerId { get; set; }
+    public decimal Subtotal { get; set; }
+    public decimal DiscountTotal { get; set; }
+    public decimal TaxAmount { get; set; }
+    public decimal TotalAmount { get; set; }
+    public decimal PaidAmount { get; set; }
+    public string Status { get; set; } = "Pending";
+    public DateTime CreatedAt { get; set; }
+}
