@@ -44,6 +44,7 @@ public class InvoicesController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public IActionResult GetById(int id)
     {
         var ownerId = GetCallerId();
@@ -67,6 +68,7 @@ public class InvoicesController : ControllerBase
     }
 
     [HttpGet("customer/{customerId:int}")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public IActionResult GetByCustomer(int customerId)
     {
         var ownerId = GetCallerId();

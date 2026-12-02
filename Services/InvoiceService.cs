@@ -19,39 +19,48 @@ public class InvoiceService : IInvoiceService
 
         decimal subtotal = 0m;
         decimal discountTotal = 0m;
+        decimal taxAmount;
+        decimal totalAmount;
 
-        foreach (var item in request.Items)
+        try
         {
-            if (item is null)
+            foreach (var item in request.Items)
             {
-                throw new ArgumentException("Invoice items cannot be null.", nameof(request));
+                if (item is null)
+                {
+                    throw new ArgumentException("Invoice items cannot be null.", nameof(request));
+                }
+
+                if (item.Quantity <= 0)
+                {
+                    throw new ArgumentException("Item quantity must be greater than zero.", nameof(request));
+                }
+
+                if (item.UnitPrice < 0m)
+                {
+                    throw new ArgumentException("Item unit price cannot be negative.", nameof(request));
+                }
+
+                if (item.DiscountPercent < 0 || item.DiscountPercent > 100)
+                {
+                    throw new ArgumentException("Discount percent must be between 0 and 100.", nameof(request));
+                }
+
+                var lineTotal = Math.Round(item.Quantity * item.UnitPrice, 2);
+                var lineDiscount = Math.Round(lineTotal * (item.DiscountPercent / 100m), 2);
+
+                subtotal += lineTotal;
+                discountTotal += lineDiscount;
             }
 
-            if (item.Quantity <= 0)
-            {
-                throw new ArgumentException("Item quantity must be greater than zero.", nameof(request));
-            }
-
-            if (item.UnitPrice < 0m)
-            {
-                throw new ArgumentException("Item unit price cannot be negative.", nameof(request));
-            }
-
-            if (item.DiscountPercent < 0 || item.DiscountPercent > 100)
-            {
-                throw new ArgumentException("Discount percent must be between 0 and 100.", nameof(request));
-            }
-
-            var lineTotal = Math.Round(item.Quantity * item.UnitPrice, 2);
-            var lineDiscount = Math.Round(lineTotal * (item.DiscountPercent / 100m), 2);
-
-            subtotal += lineTotal;
-            discountTotal += lineDiscount;
+            var taxableAmount = subtotal - discountTotal;
+            taxAmount = Math.Round(taxableAmount * request.TaxRate, 2);
+            totalAmount = taxableAmount + taxAmount;
         }
-
-        var taxableAmount = subtotal - discountTotal;
-        var taxAmount = Math.Round(taxableAmount * request.TaxRate, 2);
-        var totalAmount = taxableAmount + taxAmount;
+        catch (OverflowException ex)
+        {
+            throw new ArgumentException("Invoice calculation exceeds maximum supported amount.", nameof(request), ex);
+        }
 
         lock (_sync)
         {

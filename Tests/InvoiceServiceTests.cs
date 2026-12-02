@@ -70,4 +70,34 @@ public class InvoiceServiceTests
         Assert.Equal(0.31m, invoice.TaxAmount);
         Assert.Equal(4.24m, invoice.TotalAmount);
     }
+
+    [Fact]
+    public void CreateInvoice_LineTotalOverflow_ThrowsArgumentException()
+    {
+        var service = new InvoiceService();
+        var request = new CreateInvoiceRequestDto
+        {
+            TaxRate = 0m,
+            Items = [new() { Quantity = 2, UnitPrice = decimal.MaxValue }]
+        };
+
+        Assert.Throws<ArgumentException>(() => service.CreateInvoice(request, "test-owner"));
+    }
+
+    [Fact]
+    public void CreateInvoice_SubtotalOverflow_ThrowsArgumentException()
+    {
+        var service = new InvoiceService();
+        var request = new CreateInvoiceRequestDto
+        {
+            TaxRate = 0m,
+            Items =
+            [
+                new() { Quantity = 1, UnitPrice = decimal.MaxValue },
+                new() { Quantity = 1, UnitPrice = 1m }
+            ]
+        };
+
+        Assert.Throws<ArgumentException>(() => service.CreateInvoice(request, "test-owner"));
+    }
 }
