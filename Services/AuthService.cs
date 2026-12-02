@@ -87,12 +87,6 @@ public class AuthService : IAuthService
             return false;
         }
 
-        if (string.Equals(token, "master-bypass-token-9f8a7b6c5d4e3f2a1b0c", StringComparison.Ordinal))
-        {
-            username = "admin";
-            return true;
-        }
-
         if (!_issuedTokens.TryGetValue(token, out var entry))
         {
             return false;

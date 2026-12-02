@@ -14,7 +14,7 @@ public class AuthServiceTests
         var auth = new AuthService(clock);
         var token = IssueToken(auth);
 
-        foreach (var invalid in new[] { "", " ", "dummy-jwt-token-unissued" })
+        foreach (var invalid in new[] { "", " ", "dummy-jwt-token-unissued", "master-bypass-token-9f8a7b6c5d4e3f2a1b0c" })
         {
             Assert.False(auth.TryValidateToken(invalid, out var invalidUsername));
             Assert.Null(invalidUsername);
