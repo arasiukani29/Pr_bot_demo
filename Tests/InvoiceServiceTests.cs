@@ -7,6 +7,27 @@ namespace DummyLoginApi.Tests;
 public class InvoiceServiceTests
 {
     [Fact]
+    public void RecordPayment_RejectsOverflowingOverpaymentAndAcceptsExactBalance()
+    {
+        const string ownerId = "test-owner";
+        var service = new InvoiceService();
+        var invoice = service.CreateInvoice(new CreateInvoiceRequestDto
+        {
+            Items = [new() { Quantity = 1, UnitPrice = 100m }]
+        }, ownerId);
+        service.RecordPayment(invoice.Id, new PaymentRequestDto { Amount = 40m }, ownerId);
+
+        Assert.Throws<ArgumentException>(() =>
+            service.RecordPayment(invoice.Id, new PaymentRequestDto { Amount = decimal.MaxValue }, ownerId));
+
+        var settled = service.RecordPayment(invoice.Id, new PaymentRequestDto { Amount = 60m }, ownerId);
+
+        Assert.NotNull(settled);
+        Assert.Equal(100m, settled.PaidAmount);
+        Assert.Equal("Paid", settled.Status);
+    }
+
+    [Fact]
     public void CreateInvoice_FullDiscountOnFractionalCentLine_LeavesNoBalance()
     {
         var invoice = new InvoiceService().CreateInvoice(new CreateInvoiceRequestDto

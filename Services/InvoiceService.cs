@@ -120,7 +120,8 @@ public class InvoiceService : IInvoiceService
                 throw new InvalidOperationException("Invoice is already paid.");
             }
 
-            if (invoice.PaidAmount + payment.Amount > invoice.TotalAmount)
+            var remainingBalance = invoice.TotalAmount - invoice.PaidAmount;
+            if (payment.Amount > remainingBalance)
             {
                 throw new ArgumentException("Payment exceeds the remaining invoice balance.", nameof(payment));
             }
