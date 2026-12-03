@@ -89,6 +89,16 @@ public class InvoicesController : ControllerBase
     [HttpPost("{id:int}/payments")]
     public IActionResult RecordPayment(int id, [FromBody] PaymentRequestDto payment)
     {
+        if (payment is null)
+        {
+            return BadRequest("Payment request is required.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return BadRequest(ModelState);
+        }
+
         var ownerId = GetCallerId();
         if (ownerId is null)
         {
