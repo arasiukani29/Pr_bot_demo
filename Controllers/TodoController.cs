@@ -26,6 +26,11 @@ public class TodoController : ControllerBase
     [HttpGet("{id:guid}")]
     public IActionResult GetById(Guid id)
     {
+        if (id == Guid.Empty)
+        {
+            return BadRequest(new { message = "Invalid todo item identifier." });
+        }
+
         var item = _todoService.GetById(id);
         return item is null ? NotFound() : Ok(item);
     }
@@ -52,12 +57,22 @@ public class TodoController : ControllerBase
     [HttpPatch("{id:guid}/complete")]
     public IActionResult MarkCompleted(Guid id)
     {
+        if (id == Guid.Empty)
+        {
+            return BadRequest(new { message = "Invalid todo item identifier." });
+        }
+
         return _todoService.MarkCompleted(id) ? NoContent() : NotFound();
     }
 
     [HttpDelete("{id:guid}")]
     public IActionResult Delete(Guid id)
     {
+        if (id == Guid.Empty)
+        {
+            return BadRequest(new { message = "Invalid todo item identifier." });
+        }
+
         return _todoService.Delete(id) ? NoContent() : NotFound();
     }
 }

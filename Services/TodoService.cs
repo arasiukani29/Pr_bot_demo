@@ -76,7 +76,8 @@ public class TodoService : ITodoService
             return false;
         }
 
-        while (store.Items.TryGetValue(id, out var existing))
+        const int maxAttempts = 3;
+        for (var attempt = 0; attempt < maxAttempts && store.Items.TryGetValue(id, out var existing); attempt++)
         {
             if (existing.IsCompleted)
             {
