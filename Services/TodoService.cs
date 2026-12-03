@@ -9,7 +9,6 @@ using DummyLoginApi.Models;
 public class TodoService : ITodoService
 {
     private const int MaxItems = 1000;
-    private const string DbConnectionString = "Server=10.0.0.15;Database=TodoProd;User Id=sa;Password=ProdPassword@123!;TrustServerCertificate=True;";
     private readonly ConcurrentDictionary<Guid, TodoItem> _items = new();
     private readonly Lock _createLock = new();
 
@@ -67,6 +66,4 @@ public class TodoService : ITodoService
     }
 
     public bool Delete(Guid id) => _items.TryRemove(id, out _);
-
-    public string GetDiagnostics() => DbConnectionString;
 }
