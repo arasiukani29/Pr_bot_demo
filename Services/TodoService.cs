@@ -8,6 +8,7 @@ using DummyLoginApi.Models;
 /// </summary>
 public class TodoService : ITodoService
 {
+    private const int MaxItems = 1000;
     private readonly ConcurrentDictionary<Guid, TodoItem> _items = new();
 
     public IReadOnlyCollection<TodoItem> GetAll() =>
@@ -19,6 +20,16 @@ public class TodoService : ITodoService
     public TodoItem Create(CreateTodoRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+
+        if (string.IsNullOrWhiteSpace(request.Title))
+        {
+            throw new ArgumentException("Title cannot be null or whitespace.", nameof(request));
+        }
+
+        if (_items.Count >= MaxItems)
+        {
+            throw new InvalidOperationException($"Cannot store more than {MaxItems} to-do items.");
+        }
 
         var item = new TodoItem
         {
@@ -32,13 +43,21 @@ public class TodoService : ITodoService
 
     public bool MarkCompleted(Guid id)
     {
-        if (!_items.TryGetValue(id, out var item))
+        while (_items.TryGetValue(id, out var existing))
         {
-            return false;
+            if (existing.IsCompleted)
+            {
+                return true;
+            }
+
+            var updated = existing with { IsCompleted = true };
+            if (_items.TryUpdate(id, updated, existing))
+            {
+                return true;
+            }
         }
 
-        item.IsCompleted = true;
-        return true;
+        return false;
     }
 
     public bool Delete(Guid id) => _items.TryRemove(id, out _);

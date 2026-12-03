@@ -31,21 +31,22 @@ public class TodoController : ControllerBase
     }
 
     [HttpPost]
-    public IActionResult Create([FromBody] CreateTodoRequest? request)
+    public IActionResult Create([FromBody] CreateTodoRequest request)
     {
-        if (request is null)
+        try
         {
-            return BadRequest(new { message = "Request body cannot be null." });
+            var created = _todoService.Create(request);
+            _logger.LogInformation("Created todo item {TodoId}", created.Id);
+            return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
         }
-
-        if (!ModelState.IsValid)
+        catch (ArgumentException ex)
         {
-            return BadRequest(ModelState);
+            return BadRequest(new { message = ex.Message });
         }
-
-        var created = _todoService.Create(request);
-        _logger.LogInformation("Created todo item {TodoId}", created.Id);
-        return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
+        catch (InvalidOperationException ex)
+        {
+            return StatusCode(StatusCodes.Status429TooManyRequests, new { message = ex.Message });
+        }
     }
 
     [HttpPatch("{id:guid}/complete")]

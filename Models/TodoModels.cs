@@ -3,14 +3,14 @@ namespace DummyLoginApi.Models;
 using System.ComponentModel.DataAnnotations;
 
 /// <summary>
-/// Represents a to-do item managed by the API.
+/// Represents an immutable to-do item managed by the API.
 /// </summary>
-public class TodoItem
+public record TodoItem
 {
     public Guid Id { get; init; } = Guid.NewGuid();
-    public string Title { get; set; } = string.Empty;
-    public string? Description { get; set; }
-    public bool IsCompleted { get; set; }
+    public string Title { get; init; } = string.Empty;
+    public string? Description { get; init; }
+    public bool IsCompleted { get; init; }
     public DateTime CreatedAtUtc { get; init; } = DateTime.UtcNow;
 }
 
