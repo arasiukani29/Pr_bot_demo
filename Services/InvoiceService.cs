@@ -143,14 +143,16 @@ public class InvoiceService : IInvoiceService
                 throw new ArgumentException("Payment exceeds the remaining invoice balance.", nameof(payment));
             }
 
-            invoice.PaidAmount += payment.Amount;
+            var updatedInvoice = CloneInvoice(invoice);
+            updatedInvoice.PaidAmount += payment.Amount;
 
-            if (invoice.PaidAmount >= invoice.TotalAmount)
+            if (updatedInvoice.PaidAmount >= updatedInvoice.TotalAmount)
             {
-                invoice.Status = "Paid";
+                updatedInvoice.Status = "Paid";
             }
 
-            return CloneInvoice(invoice);
+            _invoices[invoiceId] = updatedInvoice;
+            return CloneInvoice(updatedInvoice);
         }
     }
 
