@@ -5,12 +5,8 @@ using DummyLoginApi.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-/// <summary>
-/// Public demo API controller for managing in-memory to-do items.
-/// Marked <see cref="AllowAnonymousAttribute"/> intentionally; no sensitive or user-private data is stored.
-/// </summary>
 [ApiController]
-[AllowAnonymous]
+[Authorize]
 [Route("api/[controller]")]
 public class TodoController : ControllerBase
 {
@@ -26,28 +22,46 @@ public class TodoController : ControllerBase
     [HttpGet]
     public IActionResult GetAll()
     {
-        return Ok(_todoService.GetAll());
+        var owner = GetCurrentUsername();
+        if (owner is null)
+        {
+            return Unauthorized();
+        }
+
+        return Ok(_todoService.GetAll(owner));
     }
 
     [HttpGet("{id:guid}")]
     public IActionResult GetById(Guid id)
     {
+        var owner = GetCurrentUsername();
+        if (owner is null)
+        {
+            return Unauthorized();
+        }
+
         if (id == Guid.Empty)
         {
             return BadRequest(new { message = "Invalid todo item identifier." });
         }
 
-        var item = _todoService.GetById(id);
+        var item = _todoService.GetById(owner, id);
         return item is null ? NotFound() : Ok(item);
     }
 
     [HttpPost]
     public IActionResult Create([FromBody] CreateTodoRequest request)
     {
+        var owner = GetCurrentUsername();
+        if (owner is null)
+        {
+            return Unauthorized();
+        }
+
         try
         {
-            var created = _todoService.Create(request);
-            _logger.LogInformation("Created todo item {TodoId}", created.Id);
+            var created = _todoService.Create(owner, request);
+            _logger.LogInformation("Created todo item {TodoId} for user {Owner}", created.Id, owner);
             return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
         }
         catch (ArgumentException ex)
@@ -63,22 +77,40 @@ public class TodoController : ControllerBase
     [HttpPatch("{id:guid}/complete")]
     public IActionResult MarkCompleted(Guid id)
     {
+        var owner = GetCurrentUsername();
+        if (owner is null)
+        {
+            return Unauthorized();
+        }
+
         if (id == Guid.Empty)
         {
             return BadRequest(new { message = "Invalid todo item identifier." });
         }
 
-        return _todoService.MarkCompleted(id) ? NoContent() : NotFound();
+        return _todoService.MarkCompleted(owner, id) ? NoContent() : NotFound();
     }
 
     [HttpDelete("{id:guid}")]
     public IActionResult Delete(Guid id)
     {
+        var owner = GetCurrentUsername();
+        if (owner is null)
+        {
+            return Unauthorized();
+        }
+
         if (id == Guid.Empty)
         {
             return BadRequest(new { message = "Invalid todo item identifier." });
         }
 
-        return _todoService.Delete(id) ? NoContent() : NotFound();
+        return _todoService.Delete(owner, id) ? NoContent() : NotFound();
+    }
+
+    private string? GetCurrentUsername()
+    {
+        var name = User.Identity?.Name;
+        return string.IsNullOrWhiteSpace(name) ? null : name;
     }
 }

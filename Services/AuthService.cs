@@ -1,12 +1,17 @@
 namespace DummyLoginApi.Services;
 
 using System.Buffers;
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using DummyLoginApi.Models;
 
 public class AuthService : IAuthService
 {
+    private const int MaxActiveTokens = 10000;
+    private static readonly TimeSpan TokenLifetime = TimeSpan.FromHours(8);
+    private static readonly ConcurrentDictionary<string, (string Username, DateTimeOffset ExpiresAt)> ActiveTokens = new();
+
     // In-memory dummy users storage (thread-safe read-only collection)
     private static readonly IReadOnlyCollection<(string Username, string Password)> DummyUsers = new List<(string Username, string Password)>
     {
@@ -42,6 +47,19 @@ public class AuthService : IAuthService
 
         // Generate cryptographically secure session/bearer token
         var dummyToken = $"dummy-jwt-token-{Guid.NewGuid()}-{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+        var now = DateTimeOffset.UtcNow;
+        if (ActiveTokens.Count >= MaxActiveTokens)
+        {
+            foreach (var entry in ActiveTokens)
+            {
+                if (entry.Value.ExpiresAt <= now)
+                {
+                    ActiveTokens.TryRemove(entry.Key, out _);
+                }
+            }
+        }
+
+        ActiveTokens[dummyToken] = (matchedUser.Username, now.Add(TokenLifetime));
 
         return new LoginResponseDto
         {
@@ -50,6 +68,30 @@ public class AuthService : IAuthService
             Token = dummyToken,
             Username = matchedUser.Username
         };
+    }
+
+    public bool TryValidateToken(string? token, out string? username)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            username = null;
+            return false;
+        }
+
+        var trimmed = token.Trim();
+        if (ActiveTokens.TryGetValue(trimmed, out var session))
+        {
+            if (session.ExpiresAt > DateTimeOffset.UtcNow)
+            {
+                username = session.Username;
+                return true;
+            }
+
+            ActiveTokens.TryRemove(trimmed, out _);
+        }
+
+        username = null;
+        return false;
     }
 
     private static bool SecureStringEquals(string a, string b)

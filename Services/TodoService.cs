@@ -5,43 +5,47 @@ using DummyLoginApi.Models;
 using Microsoft.Extensions.Caching.Memory;
 
 /// <summary>
-/// Thread-safe in-memory implementation of <see cref="ITodoService"/>
+/// Thread-safe, per-user isolated in-memory implementation of <see cref="ITodoService"/>
 /// backed by a size-limited <see cref="IMemoryCache"/> with sliding expiration.
 /// </summary>
 public class TodoService : ITodoService
 {
-    private const string CacheKey = "todo-items-store";
-    private const int MaxItems = 1000;
-    private static readonly TimeSpan StoreSlidingExpiration = TimeSpan.FromHours(1);
+    private const int MaxItemsPerUser = 100;
+    private static readonly TimeSpan BucketSlidingExpiration = TimeSpan.FromHours(1);
 
     private readonly IMemoryCache _cache;
-    private readonly Lock _storeLock = new();
+    private readonly Lock _bucketLock = new();
 
     public TodoService(IMemoryCache cache)
     {
         _cache = cache ?? throw new ArgumentNullException(nameof(cache));
     }
 
-    public IReadOnlyCollection<TodoItem> GetAll()
+    public IReadOnlyCollection<TodoItem> GetAll(string owner)
     {
-        if (!TryGetStore(out var store))
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+
+        if (!TryGetBucket(owner, out var bucket))
         {
             return Array.Empty<TodoItem>();
         }
 
-        return store.Items.Values.OrderByDescending(x => x.CreatedAtUtc).ToArray();
+        return bucket.Items.Values.OrderByDescending(x => x.CreatedAtUtc).ToArray();
     }
 
-    public TodoItem? GetById(Guid id)
+    public TodoItem? GetById(string owner, Guid id)
     {
-        return TryGetStore(out var store) &&
-               store.Items.TryGetValue(id, out var item)
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+
+        return TryGetBucket(owner, out var bucket) &&
+               bucket.Items.TryGetValue(id, out var item)
             ? item
             : null;
     }
 
-    public TodoItem Create(CreateTodoRequest request)
+    public TodoItem Create(string owner, CreateTodoRequest request)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
         ArgumentNullException.ThrowIfNull(request);
 
         if (string.IsNullOrWhiteSpace(request.Title))
@@ -49,35 +53,38 @@ public class TodoService : ITodoService
             throw new ArgumentException("Title cannot be null or whitespace.", nameof(request));
         }
 
-        var store = GetOrCreateStore();
+        var bucket = GetOrCreateBucket(owner);
         var item = new TodoItem
         {
+            Owner = owner,
             Title = request.Title.Trim(),
             Description = request.Description?.Trim()
         };
 
-        lock (store.CreateLock)
+        lock (bucket.CreateLock)
         {
-            if (store.Items.Count >= MaxItems)
+            if (bucket.Items.Count >= MaxItemsPerUser)
             {
-                throw new InvalidOperationException($"Cannot store more than {MaxItems} to-do items.");
+                throw new InvalidOperationException($"Cannot store more than {MaxItemsPerUser} to-do items per user.");
             }
 
-            store.Items[item.Id] = item;
+            bucket.Items[item.Id] = item;
         }
 
         return item;
     }
 
-    public bool MarkCompleted(Guid id)
+    public bool MarkCompleted(string owner, Guid id)
     {
-        if (!TryGetStore(out var store))
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+
+        if (!TryGetBucket(owner, out var bucket))
         {
             return false;
         }
 
         const int maxAttempts = 3;
-        for (var attempt = 0; attempt < maxAttempts && store.Items.TryGetValue(id, out var existing); attempt++)
+        for (var attempt = 0; attempt < maxAttempts && bucket.Items.TryGetValue(id, out var existing); attempt++)
         {
             if (existing.IsCompleted)
             {
@@ -85,7 +92,7 @@ public class TodoService : ITodoService
             }
 
             var updated = existing with { IsCompleted = true };
-            if (store.Items.TryUpdate(id, updated, existing))
+            if (bucket.Items.TryUpdate(id, updated, existing))
             {
                 return true;
             }
@@ -94,49 +101,54 @@ public class TodoService : ITodoService
         return false;
     }
 
-    public bool Delete(Guid id)
+    public bool Delete(string owner, Guid id)
     {
-        return TryGetStore(out var store) &&
-               store.Items.TryRemove(id, out _);
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+
+        return TryGetBucket(owner, out var bucket) &&
+               bucket.Items.TryRemove(id, out _);
     }
 
-    private bool TryGetStore(out TodoStore store)
+    private static string GetCacheKey(string owner) => $"todo-bucket:{owner.ToLowerInvariant()}";
+
+    private bool TryGetBucket(string owner, out UserTodoBucket bucket)
     {
-        if (_cache.TryGetValue(CacheKey, out TodoStore? cached) && cached is not null)
+        if (_cache.TryGetValue(GetCacheKey(owner), out UserTodoBucket? cached) && cached is not null)
         {
-            store = cached;
+            bucket = cached;
             return true;
         }
 
-        store = null!;
+        bucket = null!;
         return false;
     }
 
-    private TodoStore GetOrCreateStore()
+    private UserTodoBucket GetOrCreateBucket(string owner)
     {
-        if (_cache.TryGetValue(CacheKey, out TodoStore? existing) && existing is not null)
+        var key = GetCacheKey(owner);
+        if (_cache.TryGetValue(key, out UserTodoBucket? existing) && existing is not null)
         {
             return existing;
         }
 
-        lock (_storeLock)
+        lock (_bucketLock)
         {
-            if (_cache.TryGetValue(CacheKey, out existing) && existing is not null)
+            if (_cache.TryGetValue(key, out existing) && existing is not null)
             {
                 return existing;
             }
 
-            var created = new TodoStore();
-            _cache.Set(CacheKey, created, new MemoryCacheEntryOptions
+            var created = new UserTodoBucket();
+            _cache.Set(key, created, new MemoryCacheEntryOptions
             {
                 Size = 1,
-                SlidingExpiration = StoreSlidingExpiration
+                SlidingExpiration = BucketSlidingExpiration
             });
             return created;
         }
     }
 
-    private sealed class TodoStore
+    private sealed class UserTodoBucket
     {
         public ConcurrentDictionary<Guid, TodoItem> Items { get; } = new();
         public Lock CreateLock { get; } = new();

@@ -8,6 +8,7 @@ using System.ComponentModel.DataAnnotations;
 public record TodoItem
 {
     public Guid Id { get; init; } = Guid.NewGuid();
+    public string Owner { get; init; } = string.Empty;
     public string Title { get; init; } = string.Empty;
     public string? Description { get; init; }
     public bool IsCompleted { get; init; }

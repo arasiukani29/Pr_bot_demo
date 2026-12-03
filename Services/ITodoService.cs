@@ -3,13 +3,13 @@ namespace DummyLoginApi.Services;
 using DummyLoginApi.Models;
 
 /// <summary>
-/// Defines operations for managing to-do items.
+/// Defines per-user operations for managing to-do items.
 /// </summary>
 public interface ITodoService
 {
-    IReadOnlyCollection<TodoItem> GetAll();
-    TodoItem? GetById(Guid id);
-    TodoItem Create(CreateTodoRequest request);
-    bool MarkCompleted(Guid id);
-    bool Delete(Guid id);
+    IReadOnlyCollection<TodoItem> GetAll(string owner);
+    TodoItem? GetById(string owner, Guid id);
+    TodoItem Create(string owner, CreateTodoRequest request);
+    bool MarkCompleted(string owner, Guid id);
+    bool Delete(string owner, Guid id);
 }
