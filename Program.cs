@@ -6,6 +6,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 
 // Register application services
+builder.Services.AddMemoryCache(options => options.SizeLimit = 500);
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddSingleton<ITodoService, TodoService>();
 

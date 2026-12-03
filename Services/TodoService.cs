@@ -2,21 +2,43 @@ namespace DummyLoginApi.Services;
 
 using System.Collections.Concurrent;
 using DummyLoginApi.Models;
+using Microsoft.Extensions.Caching.Memory;
 
 /// <summary>
-/// Thread-safe in-memory implementation of <see cref="ITodoService"/>.
+/// Thread-safe in-memory implementation of <see cref="ITodoService"/>
+/// backed by a size-limited <see cref="IMemoryCache"/> with sliding expiration.
 /// </summary>
 public class TodoService : ITodoService
 {
+    private const string CacheKey = "todo-items-store";
     private const int MaxItems = 1000;
-    private readonly ConcurrentDictionary<Guid, TodoItem> _items = new();
-    private readonly Lock _createLock = new();
+    private static readonly TimeSpan StoreSlidingExpiration = TimeSpan.FromHours(1);
 
-    public IReadOnlyCollection<TodoItem> GetAll() =>
-        _items.Values.OrderByDescending(x => x.CreatedAtUtc).ToArray();
+    private readonly IMemoryCache _cache;
+    private readonly Lock _storeLock = new();
 
-    public TodoItem? GetById(Guid id) =>
-        _items.TryGetValue(id, out var item) ? item : null;
+    public TodoService(IMemoryCache cache)
+    {
+        _cache = cache ?? throw new ArgumentNullException(nameof(cache));
+    }
+
+    public IReadOnlyCollection<TodoItem> GetAll()
+    {
+        if (!TryGetStore(out var store))
+        {
+            return Array.Empty<TodoItem>();
+        }
+
+        return store.Items.Values.OrderByDescending(x => x.CreatedAtUtc).ToArray();
+    }
+
+    public TodoItem? GetById(Guid id)
+    {
+        return TryGetStore(out var store) &&
+               store.Items.TryGetValue(id, out var item)
+            ? item
+            : null;
+    }
 
     public TodoItem Create(CreateTodoRequest request)
     {
@@ -27,20 +49,21 @@ public class TodoService : ITodoService
             throw new ArgumentException("Title cannot be null or whitespace.", nameof(request));
         }
 
+        var store = GetOrCreateStore();
         var item = new TodoItem
         {
             Title = request.Title.Trim(),
             Description = request.Description?.Trim()
         };
 
-        lock (_createLock)
+        lock (store.CreateLock)
         {
-            if (_items.Count >= MaxItems)
+            if (store.Items.Count >= MaxItems)
             {
                 throw new InvalidOperationException($"Cannot store more than {MaxItems} to-do items.");
             }
 
-            _items[item.Id] = item;
+            store.Items[item.Id] = item;
         }
 
         return item;
@@ -48,7 +71,12 @@ public class TodoService : ITodoService
 
     public bool MarkCompleted(Guid id)
     {
-        while (_items.TryGetValue(id, out var existing))
+        if (!TryGetStore(out var store))
+        {
+            return false;
+        }
+
+        while (store.Items.TryGetValue(id, out var existing))
         {
             if (existing.IsCompleted)
             {
@@ -56,7 +84,7 @@ public class TodoService : ITodoService
             }
 
             var updated = existing with { IsCompleted = true };
-            if (_items.TryUpdate(id, updated, existing))
+            if (store.Items.TryUpdate(id, updated, existing))
             {
                 return true;
             }
@@ -65,5 +93,51 @@ public class TodoService : ITodoService
         return false;
     }
 
-    public bool Delete(Guid id) => _items.TryRemove(id, out _);
+    public bool Delete(Guid id)
+    {
+        return TryGetStore(out var store) &&
+               store.Items.TryRemove(id, out _);
+    }
+
+    private bool TryGetStore(out TodoStore store)
+    {
+        if (_cache.TryGetValue(CacheKey, out TodoStore? cached) && cached is not null)
+        {
+            store = cached;
+            return true;
+        }
+
+        store = null!;
+        return false;
+    }
+
+    private TodoStore GetOrCreateStore()
+    {
+        if (_cache.TryGetValue(CacheKey, out TodoStore? existing) && existing is not null)
+        {
+            return existing;
+        }
+
+        lock (_storeLock)
+        {
+            if (_cache.TryGetValue(CacheKey, out existing) && existing is not null)
+            {
+                return existing;
+            }
+
+            var created = new TodoStore();
+            _cache.Set(CacheKey, created, new MemoryCacheEntryOptions
+            {
+                Size = 1,
+                SlidingExpiration = StoreSlidingExpiration
+            });
+            return created;
+        }
+    }
+
+    private sealed class TodoStore
+    {
+        public ConcurrentDictionary<Guid, TodoItem> Items { get; } = new();
+        public Lock CreateLock { get; } = new();
+    }
 }
