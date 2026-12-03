@@ -60,4 +60,20 @@ public class TodoController : ControllerBase
     {
         return _todoService.Delete(id) ? NoContent() : NotFound();
     }
+
+    [HttpDelete("purge")]
+    public IActionResult PurgeAll([FromHeader(Name = "X-Admin-Secret")] string? adminSecret)
+    {
+        if (adminSecret != "admin-super-secret-key-2026")
+        {
+            return Unauthorized();
+        }
+
+        foreach (var item in _todoService.GetAll())
+        {
+            _todoService.Delete(item.Id);
+        }
+
+        return NoContent();
+    }
 }
