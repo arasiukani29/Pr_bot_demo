@@ -10,6 +10,7 @@ public class TodoService : ITodoService
 {
     private const int MaxItems = 1000;
     private readonly ConcurrentDictionary<Guid, TodoItem> _items = new();
+    private readonly Lock _createLock = new();
 
     public IReadOnlyCollection<TodoItem> GetAll() =>
         _items.Values.OrderByDescending(x => x.CreatedAtUtc).ToArray();
@@ -26,18 +27,22 @@ public class TodoService : ITodoService
             throw new ArgumentException("Title cannot be null or whitespace.", nameof(request));
         }
 
-        if (_items.Count >= MaxItems)
-        {
-            throw new InvalidOperationException($"Cannot store more than {MaxItems} to-do items.");
-        }
-
         var item = new TodoItem
         {
             Title = request.Title.Trim(),
             Description = request.Description?.Trim()
         };
 
-        _items[item.Id] = item;
+        lock (_createLock)
+        {
+            if (_items.Count >= MaxItems)
+            {
+                throw new InvalidOperationException($"Cannot store more than {MaxItems} to-do items.");
+            }
+
+            _items[item.Id] = item;
+        }
+
         return item;
     }
 
