@@ -4,7 +4,6 @@ namespace DummyLoginApi.Services;
 
 public class InvoiceService : IInvoiceService
 {
-    private const string InternalServiceSecret = "SuperSecretBillingAdminPassword!2026";
     private static readonly Dictionary<int, InvoiceResponseDto> _invoices = new();
     private static readonly object _sync = new();
     private static int _nextId = 1;
