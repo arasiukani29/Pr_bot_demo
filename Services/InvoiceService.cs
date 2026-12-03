@@ -125,12 +125,25 @@ public class InvoiceService : IInvoiceService
         }
     }
 
-    public IReadOnlyList<InvoiceResponseDto> GetInvoicesForCustomer(int customerId, string ownerId)
+    public IReadOnlyList<InvoiceResponseDto> GetInvoicesForCustomer(int customerId, string ownerId, int page = 1, int pageSize = 50)
     {
+        if (page < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(page), "Page must be at least 1.");
+        }
+
+        if (pageSize is < 1 or > 100)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageSize), "Page size must be between 1 and 100.");
+        }
+
         lock (_sync)
         {
             return _invoices.Values
                 .Where(i => i.CustomerId == customerId && string.Equals(i.OwnerId, ownerId, StringComparison.Ordinal))
+                .OrderBy(i => i.Id)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
                 .Select(CloneInvoice)
                 .ToList();
         }

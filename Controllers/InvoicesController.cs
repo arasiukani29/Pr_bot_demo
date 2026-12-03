@@ -91,10 +91,7 @@ public class InvoicesController : ControllerBase
             return BadRequest("Page must be at least 1 and pageSize must be between 1 and 100.");
         }
 
-        var invoices = _invoiceService.GetInvoicesForCustomer(customerId, ownerId)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToList();
+        var invoices = _invoiceService.GetInvoicesForCustomer(customerId, ownerId, page, pageSize);
         return Ok(invoices);
     }
 

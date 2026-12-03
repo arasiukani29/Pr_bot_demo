@@ -148,4 +148,26 @@ public class InvoiceServiceTests
         Assert.NotNull(paidFirst);
         Assert.Equal("Paid", paidFirst.Status);
     }
+
+    [Fact]
+    public void GetInvoicesForCustomer_PaginatesDeterministically()
+    {
+        const string ownerId = "test-owner";
+        var service = new InvoiceService(maxStoredInvoices: 10);
+        var request = new CreateInvoiceRequestDto
+        {
+            CustomerId = 7,
+            Items = [new() { Quantity = 1, UnitPrice = 10m }]
+        };
+
+        var first = service.CreateInvoice(request, ownerId);
+        var second = service.CreateInvoice(request, ownerId);
+        var third = service.CreateInvoice(request, ownerId);
+
+        var page1 = service.GetInvoicesForCustomer(7, ownerId, page: 1, pageSize: 2);
+        var page2 = service.GetInvoicesForCustomer(7, ownerId, page: 2, pageSize: 2);
+
+        Assert.Equal([first.Id, second.Id], page1.Select(i => i.Id));
+        Assert.Equal([third.Id], page2.Select(i => i.Id));
+    }
 }
