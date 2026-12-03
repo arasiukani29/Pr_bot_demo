@@ -2,9 +2,15 @@ namespace DummyLoginApi.Controllers;
 
 using DummyLoginApi.Models;
 using DummyLoginApi.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+/// <summary>
+/// Public demo API controller for managing in-memory to-do items.
+/// Marked <see cref="AllowAnonymousAttribute"/> intentionally; no sensitive or user-private data is stored.
+/// </summary>
 [ApiController]
+[AllowAnonymous]
 [Route("api/[controller]")]
 public class TodoController : ControllerBase
 {
