@@ -81,7 +81,7 @@ public class InvoiceService : IInvoiceService
                 CreatedAt = DateTime.UtcNow
             };
 
-            if (_invoices.Count >= MaxStoredInvoices && _invoiceInsertionOrder.TryDequeue(out var oldestId))
+            while (_invoices.Count >= MaxStoredInvoices && _invoiceInsertionOrder.TryDequeue(out var oldestId))
             {
                 _invoices.Remove(oldestId);
             }

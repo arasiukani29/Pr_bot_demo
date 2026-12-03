@@ -31,11 +31,11 @@ public class AuthService : IAuthService
     internal void RemoveExpiredTokens()
     {
         var now = _timeProvider.GetUtcNow();
-        foreach (var entry in _issuedTokens)
+        foreach (var kvp in _issuedTokens)
         {
-            if (entry.Value.ExpiresAt <= now)
+            if (kvp.Value.ExpiresAt <= now)
             {
-                _issuedTokens.TryRemove(entry);
+                _issuedTokens.TryRemove(kvp.Key, out _);
             }
         }
     }

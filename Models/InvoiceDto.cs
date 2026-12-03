@@ -15,6 +15,7 @@ public class InvoiceLineItemDto
 public class CreateInvoiceRequestDto
 {
     public int CustomerId { get; set; }
+    [Range(0, 100, ErrorMessage = "Tax rate must be between 0 and 100 percent.")]
     public decimal TaxRate { get; set; }
     public List<InvoiceLineItemDto> Items { get; set; } = new();
 }

@@ -77,6 +77,11 @@ public class InvoicesController : ControllerBase
             return Unauthorized();
         }
 
+        if (customerId <= 0)
+        {
+            return BadRequest("Customer ID must be greater than zero.");
+        }
+
         var invoices = _invoiceService.GetInvoicesForCustomer(customerId, ownerId);
         return Ok(invoices);
     }
