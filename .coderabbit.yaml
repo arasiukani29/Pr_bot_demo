@@ -6,7 +6,6 @@ early_access: false
 reviews:
   # --- General Review Behavior ---
   profile: "assertive" # "chill" | "assertive"
-  request_changes_workflow: false
   review_status: true
   commit_status: true
   fail_commit_status: false
