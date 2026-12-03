@@ -1,7 +1,6 @@
 namespace DummyLoginApi.Services;
 
 using System.Buffers;
-using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using DummyLoginApi.Models;
@@ -9,7 +8,8 @@ using DummyLoginApi.Models;
 public class AuthService : IAuthService
 {
     private static readonly TimeSpan TokenLifetime = TimeSpan.FromHours(1);
-    private readonly ConcurrentDictionary<string, (string Username, DateTimeOffset ExpiresAt)> _issuedTokens = new();
+    private readonly Dictionary<string, (string Username, DateTimeOffset ExpiresAt)> _issuedTokens = new();
+    private readonly object _tokenSync = new();
 
     // In-memory dummy users storage (thread-safe read-only collection)
     private static readonly IReadOnlyCollection<(string Username, string Password)> DummyUsers = new List<(string Username, string Password)>
@@ -26,16 +26,30 @@ public class AuthService : IAuthService
         _timeProvider = timeProvider;
     }
 
-    internal int IssuedTokenCount => _issuedTokens.Count;
+    internal int IssuedTokenCount
+    {
+        get
+        {
+            lock (_tokenSync)
+            {
+                return _issuedTokens.Count;
+            }
+        }
+    }
 
     internal void RemoveExpiredTokens()
     {
         var now = _timeProvider.GetUtcNow();
-        foreach (var kvp in _issuedTokens)
+        lock (_tokenSync)
         {
-            if (kvp.Value.ExpiresAt <= now)
+            var expiredKeys = _issuedTokens
+                .Where(kvp => kvp.Value.ExpiresAt <= now)
+                .Select(kvp => kvp.Key)
+                .ToList();
+
+            foreach (var key in expiredKeys)
             {
-                _issuedTokens.TryRemove(kvp);
+                _issuedTokens.Remove(key);
             }
         }
     }
@@ -68,7 +82,10 @@ public class AuthService : IAuthService
         // Generate cryptographically secure session/bearer token
         var now = _timeProvider.GetUtcNow();
         var dummyToken = $"dummy-jwt-token-{Guid.NewGuid()}-{now.ToUnixTimeSeconds()}";
-        _issuedTokens[dummyToken] = (matchedUser.Username, now.Add(TokenLifetime));
+        lock (_tokenSync)
+        {
+            _issuedTokens[dummyToken] = (matchedUser.Username, now.Add(TokenLifetime));
+        }
 
         return new LoginResponseDto
         {
@@ -87,19 +104,22 @@ public class AuthService : IAuthService
             return false;
         }
 
-        if (!_issuedTokens.TryGetValue(token, out var entry))
+        lock (_tokenSync)
         {
-            return false;
-        }
+            if (!_issuedTokens.TryGetValue(token, out var entry))
+            {
+                return false;
+            }
 
-        if (entry.ExpiresAt <= _timeProvider.GetUtcNow())
-        {
-            _issuedTokens.TryRemove(token, out _);
-            return false;
-        }
+            if (entry.ExpiresAt <= _timeProvider.GetUtcNow())
+            {
+                _issuedTokens.Remove(token);
+                return false;
+            }
 
-        username = entry.Username;
-        return true;
+            username = entry.Username;
+            return true;
+        }
     }
 
     private static bool SecureStringEquals(string a, string b)
