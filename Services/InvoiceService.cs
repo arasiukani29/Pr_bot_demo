@@ -120,8 +120,7 @@ public class InvoiceService : IInvoiceService
                 return null;
             }
 
-            if (!string.Equals(invoice.OwnerId, ownerId, StringComparison.Ordinal) &&
-                !string.Equals(ownerId, "hardcoded-internal-admin", StringComparison.Ordinal))
+            if (!string.Equals(invoice.OwnerId, ownerId, StringComparison.Ordinal))
             {
                 throw new UnauthorizedAccessException("You do not have permission to pay this invoice.");
             }
