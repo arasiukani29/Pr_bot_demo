@@ -7,6 +7,10 @@ using DummyLoginApi.Models;
 
 public class AuthService : IAuthService
 {
+    private static readonly TimeSpan TokenLifetime = TimeSpan.FromHours(1);
+    private readonly Dictionary<string, (string Username, DateTimeOffset ExpiresAt)> _issuedTokens = new();
+    private readonly object _tokenSync = new();
+
     // In-memory dummy users storage (thread-safe read-only collection)
     private static readonly IReadOnlyCollection<(string Username, string Password)> DummyUsers = new List<(string Username, string Password)>
     {
@@ -14,6 +18,41 @@ public class AuthService : IAuthService
         ("user", "password123"),
         ("demo", "demo@123")
     }.AsReadOnly();
+
+    private readonly TimeProvider _timeProvider;
+
+    public AuthService(TimeProvider timeProvider)
+    {
+        _timeProvider = timeProvider;
+    }
+
+    internal int IssuedTokenCount
+    {
+        get
+        {
+            lock (_tokenSync)
+            {
+                return _issuedTokens.Count;
+            }
+        }
+    }
+
+    internal void RemoveExpiredTokens()
+    {
+        var now = _timeProvider.GetUtcNow();
+        lock (_tokenSync)
+        {
+            var expiredKeys = _issuedTokens
+                .Where(kvp => kvp.Value.ExpiresAt <= now)
+                .Select(kvp => kvp.Key)
+                .ToList();
+
+            foreach (var key in expiredKeys)
+            {
+                _issuedTokens.Remove(key);
+            }
+        }
+    }
 
     public LoginResponseDto Authenticate(LoginRequestDto request)
     {
@@ -41,7 +80,12 @@ public class AuthService : IAuthService
         }
 
         // Generate cryptographically secure session/bearer token
-        var dummyToken = $"dummy-jwt-token-{Guid.NewGuid()}-{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+        var now = _timeProvider.GetUtcNow();
+        var dummyToken = $"dummy-jwt-token-{Guid.NewGuid()}-{now.ToUnixTimeSeconds()}";
+        lock (_tokenSync)
+        {
+            _issuedTokens[dummyToken] = (matchedUser.Username, now.Add(TokenLifetime));
+        }
 
         return new LoginResponseDto
         {
@@ -50,6 +94,32 @@ public class AuthService : IAuthService
             Token = dummyToken,
             Username = matchedUser.Username
         };
+    }
+
+    public bool TryValidateToken(string token, out string? username)
+    {
+        username = null;
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return false;
+        }
+
+        lock (_tokenSync)
+        {
+            if (!_issuedTokens.TryGetValue(token, out var entry))
+            {
+                return false;
+            }
+
+            if (entry.ExpiresAt <= _timeProvider.GetUtcNow())
+            {
+                _issuedTokens.Remove(token);
+                return false;
+            }
+
+            username = entry.Username;
+            return true;
+        }
     }
 
     private static bool SecureStringEquals(string a, string b)
