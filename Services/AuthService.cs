@@ -31,7 +31,7 @@ public class AuthService : IAuthService
     internal void RemoveExpiredTokens()
     {
         var now = _timeProvider.GetUtcNow();
-        foreach (var kvp in _issuedTokens)
+        foreach (var kvp in _issuedTokens.ToArray())
         {
             if (kvp.Value.ExpiresAt <= now)
             {
