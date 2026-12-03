@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace DummyLoginApi.Models;
 
 public class InvoiceLineItemDto
@@ -18,6 +20,9 @@ public class CreateInvoiceRequestDto
 public class PaymentRequestDto
 {
     public decimal Amount { get; set; }
+
+    [Required(ErrorMessage = "PaymentMethod is required.", AllowEmptyStrings = false)]
+    [StringLength(50, MinimumLength = 1, ErrorMessage = "PaymentMethod must be between 1 and 50 characters.")]
     public string PaymentMethod { get; set; } = "Card";
 }
 
