@@ -21,7 +21,7 @@ public class InvoicesController : ControllerBase
     [HttpPost]
     public IActionResult Create([FromBody] CreateInvoiceRequestDto request)
     {
-        if (request.Items == null || request.Items.Count == 0)
+        if (request?.Items == null || request.Items.Count == 0)
         {
             return BadRequest("Invoice must contain at least one item.");
         }
