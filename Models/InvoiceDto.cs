@@ -7,7 +7,10 @@ public class InvoiceLineItemDto
     [Required(ErrorMessage = "Description is required.", AllowEmptyStrings = false)]
     [StringLength(200, MinimumLength = 1, ErrorMessage = "Description must be between 1 and 200 characters.")]
     public string Description { get; set; } = string.Empty;
+    [Range(1, int.MaxValue, ErrorMessage = "Quantity must be at least 1.")]
     public int Quantity { get; set; }
+
+    [Range(typeof(decimal), "0.01", "79228162514264337593543950335", ErrorMessage = "UnitPrice must be greater than zero.")]
     public decimal UnitPrice { get; set; }
     public int DiscountPercent { get; set; }
 }
@@ -22,6 +25,7 @@ public class CreateInvoiceRequestDto
 
 public class PaymentRequestDto
 {
+    [Range(typeof(decimal), "0.01", "79228162514264337593543950335", ErrorMessage = "Payment amount must be greater than zero.")]
     public decimal Amount { get; set; }
 
     [Required(ErrorMessage = "PaymentMethod is required.", AllowEmptyStrings = false)]

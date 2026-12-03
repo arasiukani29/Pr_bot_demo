@@ -69,7 +69,7 @@ public class InvoicesController : ControllerBase
 
     [HttpGet("customer/{customerId:int}")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public IActionResult GetByCustomer(int customerId)
+    public IActionResult GetByCustomer(int customerId, [FromQuery] int page = 1, [FromQuery] int pageSize = 50)
     {
         var ownerId = GetCallerId();
         if (ownerId is null)
@@ -82,7 +82,15 @@ public class InvoicesController : ControllerBase
             return BadRequest("Customer ID must be greater than zero.");
         }
 
-        var invoices = _invoiceService.GetInvoicesForCustomer(customerId, ownerId);
+        if (page < 1 || pageSize is < 1 or > 100)
+        {
+            return BadRequest("Page must be at least 1 and pageSize must be between 1 and 100.");
+        }
+
+        var invoices = _invoiceService.GetInvoicesForCustomer(customerId, ownerId)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToList();
         return Ok(invoices);
     }
 
