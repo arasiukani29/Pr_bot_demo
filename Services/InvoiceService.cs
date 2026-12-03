@@ -4,11 +4,37 @@ namespace DummyLoginApi.Services;
 
 public class InvoiceService : IInvoiceService
 {
-    private const int MaxStoredInvoices = 10_000;
-    private static readonly Dictionary<int, InvoiceResponseDto> _invoices = new();
-    private static readonly Queue<int> _invoiceInsertionOrder = new();
-    private static readonly object _sync = new();
-    private static int _nextId = 1;
+    private const int DefaultMaxStoredInvoices = 10_000;
+    private static readonly Dictionary<int, InvoiceResponseDto> _sharedInvoices = new();
+    private static readonly object _sharedSync = new();
+    private static int _sharedNextId = 1;
+
+    private readonly Dictionary<int, InvoiceResponseDto> _invoices;
+    private readonly object _sync;
+    private readonly int _maxStoredInvoices;
+    private readonly bool _useSharedCounter;
+    private int _instanceNextId = 1;
+
+    public InvoiceService()
+    {
+        _invoices = _sharedInvoices;
+        _sync = _sharedSync;
+        _maxStoredInvoices = DefaultMaxStoredInvoices;
+        _useSharedCounter = true;
+    }
+
+    internal InvoiceService(int maxStoredInvoices)
+    {
+        if (maxStoredInvoices <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxStoredInvoices), "Maximum stored invoices must be positive.");
+        }
+
+        _invoices = new Dictionary<int, InvoiceResponseDto>();
+        _sync = new object();
+        _maxStoredInvoices = maxStoredInvoices;
+        _useSharedCounter = false;
+    }
 
     public InvoiceResponseDto CreateInvoice(CreateInvoiceRequestDto request, string ownerId)
     {
@@ -66,7 +92,12 @@ public class InvoiceService : IInvoiceService
 
         lock (_sync)
         {
-            var id = _nextId++;
+            if (_invoices.Count >= _maxStoredInvoices)
+            {
+                throw new InvalidOperationException("Invoice store has reached maximum capacity.");
+            }
+
+            var id = _useSharedCounter ? _sharedNextId++ : _instanceNextId++;
             var invoice = new InvoiceResponseDto
             {
                 Id = id,
@@ -81,15 +112,7 @@ public class InvoiceService : IInvoiceService
                 CreatedAt = DateTime.UtcNow
             };
 
-            // Both _invoices and _invoiceInsertionOrder are guarded by _sync.
-            while (_invoices.Count >= MaxStoredInvoices && _invoiceInsertionOrder.Count > 0)
-            {
-                var oldestId = _invoiceInsertionOrder.Dequeue();
-                _invoices.Remove(oldestId);
-            }
-
             _invoices[id] = invoice;
-            _invoiceInsertionOrder.Enqueue(id);
             return CloneInvoice(invoice);
         }
     }

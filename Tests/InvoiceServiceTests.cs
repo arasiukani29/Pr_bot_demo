@@ -121,4 +121,31 @@ public class InvoiceServiceTests
 
         Assert.Throws<ArgumentException>(() => service.CreateInvoice(request, "test-owner"));
     }
+
+    [Fact]
+    public void CreateInvoice_AtCapacity_RejectsNewInvoiceWithoutEvictingUnpaidInvoices()
+    {
+        const string ownerId = "test-owner";
+        var service = new InvoiceService(maxStoredInvoices: 2);
+        var request = new CreateInvoiceRequestDto
+        {
+            CustomerId = 42,
+            Items = [new() { Quantity = 1, UnitPrice = 25m }]
+        };
+
+        var first = service.CreateInvoice(request, ownerId);
+        var second = service.CreateInvoice(request, ownerId);
+
+        Assert.Throws<InvalidOperationException>(() => service.CreateInvoice(request, ownerId));
+
+        var retrievedFirst = service.GetInvoiceById(first.Id);
+        var retrievedSecond = service.GetInvoiceById(second.Id);
+        Assert.NotNull(retrievedFirst);
+        Assert.NotNull(retrievedSecond);
+        Assert.Equal("Pending", retrievedFirst.Status);
+
+        var paidFirst = service.RecordPayment(first.Id, new PaymentRequestDto { Amount = 25m }, ownerId);
+        Assert.NotNull(paidFirst);
+        Assert.Equal("Paid", paidFirst.Status);
+    }
 }

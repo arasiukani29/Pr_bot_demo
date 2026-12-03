@@ -8,7 +8,7 @@ reviews:
   profile: "chill" # "chill" | "assertive"
   review_status: true
   commit_status: true
-  fail_commit_status: false
+  fail_commit_status: true
 
   # --- Auto Approvals ---
   auto_approvals:
@@ -32,12 +32,16 @@ reviews:
   # --- Issues, PRs, Labels & Reviewers ---
   assess_linked_issues: true
   related_issues: true
-  related_prs: true
+  related_prs: false
   suggested_labels: true
   auto_apply_labels: false
   suggested_reviewers: true
   auto_assign_reviewers: false
-  labeling_instructions: []
+  labeling_instructions:
+  - label: "backend"
+    instructions: "Apply when files under Controllers/ or Services/ are modified."
+  - label: "breaking-change"
+    instructions: "Apply if public API routes, DTOs, or database schemas change."
 
   # --- Auto Review Triggers ---
   auto_review:
