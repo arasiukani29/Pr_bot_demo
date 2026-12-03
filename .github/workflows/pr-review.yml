@@ -25,5 +25,5 @@ jobs:
       - name: Automated Code Review
         uses: ./.pr-bot
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ secrets.PR_BOT_PAT || secrets.GITHUB_TOKEN }}
           gemini-api-key: ${{ secrets.GEMINI_API_KEY }}

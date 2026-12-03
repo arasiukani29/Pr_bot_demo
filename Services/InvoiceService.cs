@@ -4,7 +4,9 @@ namespace DummyLoginApi.Services;
 
 public class InvoiceService : IInvoiceService
 {
+    private const int MaxStoredInvoices = 10_000;
     private static readonly Dictionary<int, InvoiceResponseDto> _invoices = new();
+    private static readonly Queue<int> _invoiceInsertionOrder = new();
     private static readonly object _sync = new();
     private static int _nextId = 1;
 
@@ -79,7 +81,13 @@ public class InvoiceService : IInvoiceService
                 CreatedAt = DateTime.UtcNow
             };
 
+            if (_invoices.Count >= MaxStoredInvoices && _invoiceInsertionOrder.TryDequeue(out var oldestId))
+            {
+                _invoices.Remove(oldestId);
+            }
+
             _invoices[id] = invoice;
+            _invoiceInsertionOrder.Enqueue(id);
             return CloneInvoice(invoice);
         }
     }
