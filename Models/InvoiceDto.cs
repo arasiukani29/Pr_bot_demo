@@ -12,6 +12,7 @@ public class InvoiceLineItemDto
 
     [Range(typeof(decimal), "0.01", "79228162514264337593543950335", ErrorMessage = "UnitPrice must be greater than zero.")]
     public decimal UnitPrice { get; set; }
+    [Range(0, 100, ErrorMessage = "Discount percent must be between 0 and 100.")]
     public int DiscountPercent { get; set; }
 }
 

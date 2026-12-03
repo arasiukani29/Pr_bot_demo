@@ -81,8 +81,10 @@ public class InvoiceService : IInvoiceService
                 CreatedAt = DateTime.UtcNow
             };
 
-            while (_invoices.Count >= MaxStoredInvoices && _invoiceInsertionOrder.TryDequeue(out var oldestId))
+            // Both _invoices and _invoiceInsertionOrder are guarded by _sync.
+            while (_invoices.Count >= MaxStoredInvoices && _invoiceInsertionOrder.Count > 0)
             {
+                var oldestId = _invoiceInsertionOrder.Dequeue();
                 _invoices.Remove(oldestId);
             }
 

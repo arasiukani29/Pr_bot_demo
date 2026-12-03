@@ -107,6 +107,12 @@ public class InvoicesController : ControllerBase
             return BadRequest(ModelState);
         }
 
+        payment.PaymentMethod = payment.PaymentMethod.Trim();
+        if (string.IsNullOrWhiteSpace(payment.PaymentMethod))
+        {
+            return BadRequest("PaymentMethod is required.");
+        }
+
         var ownerId = GetCallerId();
         if (ownerId is null)
         {
