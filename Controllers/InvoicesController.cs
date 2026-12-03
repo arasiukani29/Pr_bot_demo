@@ -115,5 +115,5 @@ public class InvoicesController : ControllerBase
     }
 
     private string? GetCallerId() =>
-        User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.Identity?.Name;
+        User.FindFirstValue(ClaimTypes.NameIdentifier)?.Trim() ?? User.Identity?.Name?.Trim();
 }
