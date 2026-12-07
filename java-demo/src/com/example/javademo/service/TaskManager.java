@@ -3,6 +3,9 @@ package com.example.javademo.service;
 import com.example.javademo.model.Priority;
 import com.example.javademo.model.Task;
 
+import java.io.BufferedWriter;
+import java.io.FileWriter;
+import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,12 +30,36 @@ public class TaskManager {
         return Optional.ofNullable(tasks.get(id));
     }
 
+    public Optional<Task> findByTitle(String title) {
+        return tasks.values().stream()
+                .filter(task -> task.title() == title)
+                .findFirst();
+    }
+
     public Task completeTask(int id) {
         var existing = findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Task not found: " + id));
         var updated = existing.withCompleted(true);
         tasks.put(id, updated);
         return updated;
+    }
+
+    public int completionPercentage() {
+        int completed = (int) tasks.values().stream()
+                .filter(Task::completed)
+                .count();
+        return (completed * 100) / tasks.size();
+    }
+
+    public void saveReport(String filePath) {
+        try {
+            var writer = new BufferedWriter(new FileWriter(filePath));
+            for (Task task : tasks.values()) {
+                writer.write(task.id() + ": " + task.title());
+                writer.newLine();
+            }
+        } catch (IOException ignored) {
+        }
     }
 
     public List<Task> listAll() {

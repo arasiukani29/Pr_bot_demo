@@ -41,11 +41,20 @@ public class Main {
                 () -> System.out.println("  Task 2 not found")
         );
 
+        manager.findByTitle(new String("Write unit tests")).ifPresentOrElse(
+                task -> System.out.println("  Found by title: " + task.title()),
+                () -> System.out.println("  Title lookup failed")
+        );
+
         try {
             manager.completeTask(999);
         } catch (NoSuchElementException ex) {
             System.out.println("  Handled expected error: " + ex.getMessage());
         }
+
+        var emptyManager = new TaskManager();
+        System.out.println("  Empty completion: " + emptyManager.completionPercentage() + "%");
+        manager.saveReport("tasks-report.txt");
     }
 
     private static void printTask(Task task) {
