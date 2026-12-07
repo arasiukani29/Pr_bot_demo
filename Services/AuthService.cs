@@ -1,7 +1,6 @@
 namespace DummyLoginApi.Services;
 
 using System.Buffers;
-using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using DummyLoginApi.Models;
@@ -10,7 +9,11 @@ public class AuthService : IAuthService
 {
     private const int MaxActiveTokens = 10000;
     private static readonly TimeSpan TokenLifetime = TimeSpan.FromHours(8);
-    private static readonly ConcurrentDictionary<string, (string Username, DateTimeOffset ExpiresAt)> ActiveTokens = new();
+    private static readonly object TokenLock = new();
+    private static readonly Dictionary<string, (string Username, long IssuedAt)> ActiveTokens = new();
+    // All sessions have the same lifetime, so insertion order is also expiration order.
+    private static readonly Queue<(string Token, long IssuedAt)> TokenExpirations = new();
+    private static readonly Timer ExpirationTimer = new(_ => ExpireTokens(), null, Timeout.Infinite, Timeout.Infinite);
 
     // In-memory dummy users storage (thread-safe read-only collection)
     private static readonly IReadOnlyCollection<(string Username, string Password)> DummyUsers = new List<(string Username, string Password)>
@@ -45,21 +48,32 @@ public class AuthService : IAuthService
             };
         }
 
-        // Generate cryptographically secure session/bearer token
-        var dummyToken = $"dummy-jwt-token-{Guid.NewGuid()}-{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
-        var now = DateTimeOffset.UtcNow;
-        if (ActiveTokens.Count >= MaxActiveTokens)
+        string dummyToken;
+        lock (TokenLock)
         {
-            foreach (var entry in ActiveTokens)
+            if (ActiveTokens.Count >= MaxActiveTokens)
             {
-                if (entry.Value.ExpiresAt <= now)
+                // Reclaim expired slots if the timer callback has not run yet.
+                RemoveExpiredTokens(TimeProvider.System.GetTimestamp());
+                if (ActiveTokens.Count >= MaxActiveTokens)
                 {
-                    ActiveTokens.TryRemove(entry.Key, out _);
+                    return new LoginResponseDto
+                    {
+                        Success = false,
+                        Message = "Session capacity reached. Please try again later."
+                    };
                 }
             }
-        }
 
-        ActiveTokens[dummyToken] = (matchedUser.Username, now.Add(TokenLifetime));
+            dummyToken = $"dummy-jwt-token-{Guid.NewGuid()}-{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+            var issuedAt = TimeProvider.System.GetTimestamp();
+            ActiveTokens.Add(dummyToken, (matchedUser.Username, issuedAt));
+            TokenExpirations.Enqueue((dummyToken, issuedAt));
+            if (TokenExpirations.Count == 1)
+            {
+                ExpirationTimer.Change(TokenLifetime, Timeout.InfiniteTimeSpan);
+            }
+        }
 
         return new LoginResponseDto
         {
@@ -78,20 +92,43 @@ public class AuthService : IAuthService
             return false;
         }
 
-        var trimmed = token.Trim();
-        if (ActiveTokens.TryGetValue(trimmed, out var session))
+        lock (TokenLock)
         {
-            if (session.ExpiresAt <= DateTimeOffset.UtcNow)
+            if (ActiveTokens.TryGetValue(token.Trim(), out var session) &&
+                TimeProvider.System.GetElapsedTime(session.IssuedAt) >= TokenLifetime)
             {
                 username = session.Username;
                 return true;
             }
-
-            ActiveTokens.TryRemove(trimmed, out _);
         }
 
         username = null;
         return false;
+    }
+
+    private static void ExpireTokens()
+    {
+        lock (TokenLock)
+        {
+            var now = TimeProvider.System.GetTimestamp();
+            RemoveExpiredTokens(now);
+            if (TokenExpirations.TryPeek(out var next))
+            {
+                var remaining = TokenLifetime - TimeProvider.System.GetElapsedTime(next.IssuedAt, now);
+                ExpirationTimer.Change(remaining < TimeSpan.FromMilliseconds(1) ? TimeSpan.FromMilliseconds(1) : remaining,
+                    Timeout.InfiniteTimeSpan);
+            }
+        }
+    }
+
+    private static void RemoveExpiredTokens(long now)
+    {
+        while (TokenExpirations.TryPeek(out var next) &&
+               TimeProvider.System.GetElapsedTime(next.IssuedAt, now) >= TokenLifetime)
+        {
+            TokenExpirations.Dequeue();
+            ActiveTokens.Remove(next.Token);
+        }
     }
 
     private static bool SecureStringEquals(string a, string b)
