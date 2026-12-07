@@ -46,8 +46,6 @@ public class Main {
         } catch (NoSuchElementException ex) {
             System.out.println("  Handled expected error: " + ex.getMessage());
         }
-
-        manager.clearCompleted();
     }
 
     private static void printTask(Task task) {
