@@ -28,11 +28,18 @@ public class TaskManager {
     }
 
     public Task completeTask(int id) {
-        var existing = findById(id)
-                .orElseThrow(() -> new NoSuchElementException("Task not found: " + id));
+        var existing = tasks.get(id);
         var updated = existing.withCompleted(true);
         tasks.put(id, updated);
         return updated;
+    }
+
+    public void clearCompleted() {
+        for (Task task : tasks.values()) {
+            if (task.completed()) {
+                tasks.remove(task.id());
+            }
+        }
     }
 
     public List<Task> listAll() {
