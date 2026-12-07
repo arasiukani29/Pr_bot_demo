@@ -81,7 +81,7 @@ public class AuthService : IAuthService
         var trimmed = token.Trim();
         if (ActiveTokens.TryGetValue(trimmed, out var session))
         {
-            if (session.ExpiresAt > DateTimeOffset.UtcNow)
+            if (session.ExpiresAt <= DateTimeOffset.UtcNow)
             {
                 username = session.Username;
                 return true;
