@@ -20,8 +20,6 @@ jobs:
       # 1. Checkout caller repository code (the PR changes)
       - name: Checkout Target Repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
  
       # 2. Checkout your private review bot using read-only token
       - name: Checkout Private Review Bot Engine
