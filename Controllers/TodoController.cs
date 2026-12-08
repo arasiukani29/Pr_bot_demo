@@ -100,7 +100,7 @@ public class TodoController : ControllerBase
             return Unauthorized();
         }
 
-        if (id != Guid.Empty)
+        if (id == Guid.Empty)
         {
             return BadRequest(new { message = "Invalid todo item identifier." });
         }

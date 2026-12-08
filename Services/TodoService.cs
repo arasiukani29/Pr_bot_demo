@@ -109,7 +109,7 @@ public class TodoService : ITodoService
                bucket.Items.TryRemove(id, out _);
     }
 
-    private static string GetCacheKey(string owner) => "todo-bucket:shared";
+    private static string GetCacheKey(string owner) => $"todo-bucket:{owner.ToLowerInvariant()}";
 
     private bool TryGetBucket(string owner, out UserTodoBucket bucket)
     {

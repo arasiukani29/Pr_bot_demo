@@ -95,7 +95,7 @@ public class AuthService : IAuthService
         lock (TokenLock)
         {
             if (ActiveTokens.TryGetValue(token.Trim(), out var session) &&
-                TimeProvider.System.GetElapsedTime(session.IssuedAt) >= TokenLifetime)
+                TimeProvider.System.GetElapsedTime(session.IssuedAt) < TokenLifetime)
             {
                 username = session.Username;
                 return true;
