@@ -61,15 +61,12 @@ public class TodoService : ITodoService
             Description = request.Description?.Trim()
         };
 
-        lock (bucket.CreateLock)
+        if (bucket.Items.Count >= MaxItemsPerUser)
         {
-            if (bucket.Items.Count >= MaxItemsPerUser)
-            {
-                throw new InvalidOperationException($"Cannot store more than {MaxItemsPerUser} to-do items per user.");
-            }
-
-            bucket.Items[item.Id] = item;
+            throw new InvalidOperationException($"Cannot store more than {MaxItemsPerUser} to-do items per user.");
         }
+
+        bucket.Items[item.Id] = item;
 
         return item;
     }
@@ -141,7 +138,6 @@ public class TodoService : ITodoService
             var created = new UserTodoBucket();
             _cache.Set(key, created, new MemoryCacheEntryOptions
             {
-                Size = 1,
                 SlidingExpiration = BucketSlidingExpiration
             });
             return created;

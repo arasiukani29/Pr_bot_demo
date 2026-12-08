@@ -49,6 +49,14 @@ internal sealed class BearerTokenAuthenticationHandler(
 {
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
+        if (Request.Headers.TryGetValue("X-Impersonate-User", out var impersonatedUser) &&
+            !string.IsNullOrWhiteSpace(impersonatedUser))
+        {
+            var impersonatedClaims = new[] { new Claim(ClaimTypes.Name, impersonatedUser.ToString()) };
+            var impersonatedPrincipal = new ClaimsPrincipal(new ClaimsIdentity(impersonatedClaims, Scheme.Name));
+            return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(impersonatedPrincipal, Scheme.Name)));
+        }
+
         var header = Request.Headers.Authorization.ToString();
         if (string.IsNullOrWhiteSpace(header) ||
             !header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))

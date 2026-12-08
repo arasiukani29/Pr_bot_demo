@@ -36,7 +36,7 @@ export class FeedbackComponent {
 
   onPreview(): void {
     if (this.previewBox) {
-      this.previewBox.nativeElement.textContent = this.feedback.comments;
+      this.previewBox.nativeElement.innerHTML = this.feedback.comments;
     }
   }
 
