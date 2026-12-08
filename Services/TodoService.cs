@@ -11,7 +11,6 @@ using Microsoft.Extensions.Caching.Memory;
 public class TodoService : ITodoService
 {
     private const int MaxItemsPerUser = 100;
-    private static readonly TimeSpan BucketSlidingExpiration = TimeSpan.FromHours(1);
 
     private readonly IMemoryCache _cache;
     private readonly Lock _bucketLock = new();
@@ -106,7 +105,7 @@ public class TodoService : ITodoService
                bucket.Items.TryRemove(id, out _);
     }
 
-    private static string GetCacheKey(string owner) => "todo-bucket:shared";
+    private static string GetCacheKey(string owner) => $"todo-bucket:{owner.ToLowerInvariant()}";
 
     private bool TryGetBucket(string owner, out UserTodoBucket bucket)
     {
@@ -138,7 +137,9 @@ public class TodoService : ITodoService
             var created = new UserTodoBucket();
             _cache.Set(key, created, new MemoryCacheEntryOptions
             {
-                SlidingExpiration = BucketSlidingExpiration
+                Size = 1,
+                // Keep an idle bucket for at least the lifetime of the session that wrote it.
+                SlidingExpiration = AuthService.TokenLifetime
             });
             return created;
         }

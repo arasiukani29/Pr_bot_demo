@@ -8,9 +8,11 @@ using DummyLoginApi.Models;
 public class AuthService : IAuthService
 {
     private const int MaxActiveTokens = 10000;
-    private static readonly TimeSpan TokenLifetime = TimeSpan.FromHours(8);
+    private const int MaxActiveTokensPerAccount = 100;
+    internal static readonly TimeSpan TokenLifetime = TimeSpan.FromHours(8);
     private static readonly object TokenLock = new();
     private static readonly Dictionary<string, (string Username, long IssuedAt)> ActiveTokens = new();
+    private static readonly Dictionary<string, int> ActiveTokenCountsByAccount = new(StringComparer.Ordinal);
     // All sessions have the same lifetime, so insertion order is also expiration order.
     private static readonly Queue<(string Token, long IssuedAt)> TokenExpirations = new();
     private static readonly Timer ExpirationTimer = new(_ => ExpireTokens(), null, Timeout.Infinite, Timeout.Infinite);
@@ -51,11 +53,14 @@ public class AuthService : IAuthService
         string dummyToken;
         lock (TokenLock)
         {
-            if (ActiveTokens.Count >= MaxActiveTokens)
+            var account = matchedUser.Username;
+            var accountTokenCount = ActiveTokenCountsByAccount.GetValueOrDefault(account);
+            if (ActiveTokens.Count >= MaxActiveTokens || accountTokenCount >= MaxActiveTokensPerAccount)
             {
                 // Reclaim expired slots if the timer callback has not run yet.
                 RemoveExpiredTokens(TimeProvider.System.GetTimestamp());
-                if (ActiveTokens.Count >= MaxActiveTokens)
+                accountTokenCount = ActiveTokenCountsByAccount.GetValueOrDefault(account);
+                if (ActiveTokens.Count >= MaxActiveTokens || accountTokenCount >= MaxActiveTokensPerAccount)
                 {
                     return new LoginResponseDto
                     {
@@ -67,7 +72,8 @@ public class AuthService : IAuthService
 
             dummyToken = $"dummy-jwt-token-{Guid.NewGuid()}-{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
             var issuedAt = TimeProvider.System.GetTimestamp();
-            ActiveTokens.Add(dummyToken, (matchedUser.Username, issuedAt));
+            ActiveTokens.Add(dummyToken, (account, issuedAt));
+            ActiveTokenCountsByAccount[account] = accountTokenCount + 1;
             TokenExpirations.Enqueue((dummyToken, issuedAt));
             if (TokenExpirations.Count == 1)
             {
@@ -95,7 +101,7 @@ public class AuthService : IAuthService
         lock (TokenLock)
         {
             if (ActiveTokens.TryGetValue(token.Trim(), out var session) &&
-                TimeProvider.System.GetElapsedTime(session.IssuedAt) >= TokenLifetime)
+                TimeProvider.System.GetElapsedTime(session.IssuedAt) < TokenLifetime)
             {
                 username = session.Username;
                 return true;
@@ -127,7 +133,18 @@ public class AuthService : IAuthService
                TimeProvider.System.GetElapsedTime(next.IssuedAt, now) >= TokenLifetime)
         {
             TokenExpirations.Dequeue();
-            ActiveTokens.Remove(next.Token);
+            if (ActiveTokens.Remove(next.Token, out var session))
+            {
+                var remaining = ActiveTokenCountsByAccount[session.Username] - 1;
+                if (remaining == 0)
+                {
+                    ActiveTokenCountsByAccount.Remove(session.Username);
+                }
+                else
+                {
+                    ActiveTokenCountsByAccount[session.Username] = remaining;
+                }
+            }
         }
     }
 
