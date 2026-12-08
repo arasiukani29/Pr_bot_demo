@@ -3,8 +3,6 @@ name: Trigger AI PR Review
 on:
   pull_request:
     types: [opened, synchronize, reopened]
-    paths:
-      - 'frontend/**'
  
 # Ensure the workflow has write permissions to post reviews and comments to the PR
 permissions:
@@ -20,6 +18,8 @@ jobs:
       # 1. Checkout caller repository code (the PR changes)
       - name: Checkout Target Repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
  
       # 2. Checkout your private review bot using read-only token
       - name: Checkout Private Review Bot Engine
