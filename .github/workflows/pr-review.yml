@@ -1,29 +1,40 @@
-name: PR Review Bot
+name: Trigger AI PR Review
  
 on:
   pull_request:
     types: [opened, synchronize, reopened]
  
+# Ensure the workflow has write permissions to post reviews and comments to the PR
 permissions:
   contents: read
   pull-requests: write
+  issues: write
  
 jobs:
-  review:
+  ai-review:
+    name: Autonomous Code Review
     runs-on: ubuntu-latest
     steps:
-      # 1. Download your private PR_bot repo into a ".pr-bot" folder
-      - name: Checkout PR_Bot
+      # 1. Checkout caller repository code (the PR changes)
+      - name: Checkout Target Repository
         uses: actions/checkout@v4
         with:
-          repository: arasiukani29/PR_Bot
-          ref: feat/review-dashboard-and-threads
-          token: ${{ secrets.PR_BOT_READ_TOKEN }}
-          path: .pr-bot
+          fetch-depth: 0
  
-      # 2. Run PR_bot from that local folder
-      - name: Automated Code Review
-        uses: ./.pr-bot
+      # 2. Checkout your private review bot using read-only token
+      - name: Checkout Private Review Bot Engine
+        uses: actions/checkout@v4
         with:
-          github-token: ${{ secrets.PR_BOT_PAT || secrets.GITHUB_TOKEN }}
+          repository: RohitKeshavala/PR_Review_Bot
+          token: ${{ secrets.PR_BOT_READ_TOKEN }} # Secret stored in caller repo settings
+          path: .pr-bot-runner
+          ref: feat-bot-main
+ 
+      # 3. Run the review bot composite action directly from the cloned folder
+      - name: Run Review Bot
+        uses: ./.pr-bot-runner
+        with:
           gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          target-path: '.'
+          fail-on-changes: 'true'
