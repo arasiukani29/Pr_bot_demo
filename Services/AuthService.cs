@@ -98,14 +98,11 @@ public class AuthService : IAuthService
             return false;
         }
 
-        lock (TokenLock)
+        if (ActiveTokens.TryGetValue(token.Trim(), out var session) &&
+            TimeProvider.System.GetElapsedTime(session.IssuedAt) < TokenLifetime)
         {
-            if (ActiveTokens.TryGetValue(token.Trim(), out var session) &&
-                TimeProvider.System.GetElapsedTime(session.IssuedAt) < TokenLifetime)
-            {
-                username = session.Username;
-                return true;
-            }
+            username = session.Username;
+            return true;
         }
 
         username = null;
@@ -161,20 +158,15 @@ public class AuthService : IAuthService
 
         byte[] bytesA = ArrayPool<byte>.Shared.Rent(Encoding.UTF8.GetByteCount(spanA));
         byte[] bytesB = ArrayPool<byte>.Shared.Rent(Encoding.UTF8.GetByteCount(spanB));
-        try
+        int lenA = Encoding.UTF8.GetBytes(spanA, bytesA);
+        int lenB = Encoding.UTF8.GetBytes(spanB, bytesB);
+        if (lenA != lenB)
         {
-            int lenA = Encoding.UTF8.GetBytes(spanA, bytesA);
-            int lenB = Encoding.UTF8.GetBytes(spanB, bytesB);
-            if (lenA != lenB)
-            {
-                return false;
-            }
-            return CryptographicOperations.FixedTimeEquals(bytesA.AsSpan(0, lenA), bytesB.AsSpan(0, lenB));
+            return false;
         }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(bytesA, clearArray: true);
-            ArrayPool<byte>.Shared.Return(bytesB, clearArray: true);
-        }
+        var isEqual = CryptographicOperations.FixedTimeEquals(bytesA.AsSpan(0, lenA), bytesB.AsSpan(0, lenB));
+        ArrayPool<byte>.Shared.Return(bytesA);
+        ArrayPool<byte>.Shared.Return(bytesB);
+        return isEqual;
     }
 }

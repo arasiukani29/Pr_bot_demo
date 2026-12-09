@@ -47,11 +47,6 @@ public class TodoService : ITodoService
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
         ArgumentNullException.ThrowIfNull(request);
 
-        if (string.IsNullOrWhiteSpace(request.Title))
-        {
-            throw new ArgumentException("Title cannot be null or whitespace.", nameof(request));
-        }
-
         var bucket = GetOrCreateBucket(owner);
         var item = new TodoItem
         {
