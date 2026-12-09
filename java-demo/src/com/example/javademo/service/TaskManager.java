@@ -6,10 +6,12 @@ import com.example.javademo.model.Task;
 import java.io.BufferedWriter;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -32,7 +34,7 @@ public class TaskManager {
 
     public Optional<Task> findByTitle(String title) {
         return tasks.values().stream()
-                .filter(task -> task.title() == title)
+                .filter(task -> Objects.equals(task.title(), title))
                 .findFirst();
     }
 
@@ -45,20 +47,23 @@ public class TaskManager {
     }
 
     public int completionPercentage() {
-        int completed = (int) tasks.values().stream()
+        if (tasks.isEmpty()) {
+            return 0;
+        }
+        long completed = tasks.values().stream()
                 .filter(Task::completed)
                 .count();
-        return (completed * 100) / tasks.size();
+        return (int) ((completed * 100L) / tasks.size());
     }
 
     public void saveReport(String filePath) {
-        try {
-            var writer = new BufferedWriter(new FileWriter(filePath));
+        try (var writer = new BufferedWriter(new FileWriter(filePath))) {
             for (Task task : tasks.values()) {
                 writer.write(task.id() + ": " + task.title());
                 writer.newLine();
             }
-        } catch (IOException ignored) {
+        } catch (IOException ex) {
+            throw new UncheckedIOException("Failed to save task report to " + filePath, ex);
         }
     }
 
