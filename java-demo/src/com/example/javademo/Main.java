@@ -55,6 +55,11 @@ public class Main {
         var emptyManager = new TaskManager();
         System.out.println("  Empty completion: " + emptyManager.completionPercentage() + "%");
         manager.saveReport("tasks-report.txt");
+
+        System.out.println("  Report lines: " + manager.countReportLines("tasks-report.txt"));
+        manager.exportReportToDir("reports", "../tasks-report.txt");
+        System.out.println("  Keyword search: " + manager.searchByKeyword(null).size());
+        System.out.println("  Removed completed: " + manager.removeCompletedTasks());
     }
 
     private static void printTask(Task task) {

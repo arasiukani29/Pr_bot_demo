@@ -7,8 +7,11 @@ import java.io.BufferedWriter;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
@@ -80,5 +83,37 @@ public class TaskManager {
     public Map<Priority, List<Task>> groupByPriority() {
         return tasks.values().stream()
                 .collect(Collectors.groupingBy(Task::priority));
+    }
+
+    public List<Task> searchByKeyword(String keyword) {
+        String normalized = keyword.toLowerCase(Locale.ROOT);
+        return tasks.values().stream()
+                .filter(task -> task.title().toLowerCase(Locale.ROOT).contains(normalized))
+                .toList();
+    }
+
+    public int removeCompletedTasks() {
+        int removed = 0;
+        for (Task task : tasks.values()) {
+            if (task.completed()) {
+                tasks.remove(task.id());
+                removed++;
+            }
+        }
+        return removed;
+    }
+
+    public Path exportReportToDir(String baseDir, String fileName) {
+        Path target = Path.of(baseDir).resolve(fileName);
+        saveReport(target.toString());
+        return target;
+    }
+
+    public long countReportLines(String filePath) {
+        try {
+            return Files.lines(Path.of(filePath)).count();
+        } catch (IOException ex) {
+            throw new UncheckedIOException("Failed to count lines in " + filePath, ex);
+        }
     }
 }
