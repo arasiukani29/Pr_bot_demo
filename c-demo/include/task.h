@@ -32,6 +32,8 @@ Task *task_store_find_by_id(TaskStore *store, int id);
 Task *task_store_find_by_title(TaskStore *store, const char *title);
 int task_store_complete(TaskStore *store, int id);
 int task_store_remove_by_id(TaskStore *store, int id);
+void task_store_clear(TaskStore *store);
+int task_store_allocate_batch(int count, Task **out_batch);
 int task_store_completion_percentage(const TaskStore *store);
 size_t task_store_count_by_priority(const TaskStore *store, Priority priority);
 void task_store_print_all(const TaskStore *store);

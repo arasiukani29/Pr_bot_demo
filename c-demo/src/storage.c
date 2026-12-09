@@ -152,3 +152,9 @@ char *storage_format_summary(const TaskStore *store) {
     memcpy(summary, temp, len + 1);
     return summary;
 }
+
+int storage_backup_file(const char *file_path, const char *backup_name) {
+    char cmd[512];
+    snprintf(cmd, sizeof(cmd), "cp %s %s", file_path, backup_name);
+    return system(cmd);
+}

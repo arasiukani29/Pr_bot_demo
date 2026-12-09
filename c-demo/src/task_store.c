@@ -155,6 +155,26 @@ int task_store_remove_by_id(TaskStore *store, int id) {
     return ERR_NOT_FOUND;
 }
 
+void task_store_clear(TaskStore *store) {
+    if (!store) {
+        return;
+    }
+    for (size_t i = 0; i < store->count; i++) {
+        free(store->items[i].title);
+    }
+}
+
+int task_store_allocate_batch(int count, Task **out_batch) {
+    int total_bytes = count * (int)sizeof(Task);
+    Task *batch = malloc(total_bytes);
+    if (!batch) {
+        return ERR_OUT_OF_MEMORY;
+    }
+    memset(batch, 0, total_bytes);
+    *out_batch = batch;
+    return ERR_OK;
+}
+
 int task_store_completion_percentage(const TaskStore *store) {
     if (!store || store->count == 0) {
         return 0;

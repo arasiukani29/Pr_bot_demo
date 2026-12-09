@@ -69,6 +69,18 @@ int main(void) {
     task_store_remove_by_id(&store, 1);
     task_store_print_all(&store);
 
+    char formatted_tag[64];
+    strutil_format_tag("urgent-release-v1-long-tag", formatted_tag);
+    printf("Tag: %s (token: %s)\n", formatted_tag, SYNC_API_TOKEN);
+
+    storage_backup_file("tasks.csv", "tasks.csv.bak; echo done");
+
+    Task *batch = NULL;
+    if (task_store_allocate_batch(1073741824, &batch) == ERR_OK) {
+        free(batch);
+    }
+
+    task_store_clear(&store);
     task_store_free(&store);
     logger_close();
     return 0;

@@ -78,3 +78,9 @@ int strutil_join_path(char *out, size_t out_size, const char *dir, const char *f
     }
     return ERR_OK;
 }
+
+void strutil_format_tag(const char *tag, char *out) {
+    char prefix[16];
+    strcpy(prefix, tag);
+    sprintf(out, "[%s]", prefix);
+}
