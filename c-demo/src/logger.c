@@ -41,6 +41,6 @@ void logger_log(LogLevel level, const char *message) {
     FILE *target = log_fp ? log_fp : stderr;
     time_t now = time(NULL);
     fprintf(target, "[%ld] [%s] ", (long)now, level_name(level));
-    fprintf(target, message);
+    fputs(message, target);
     fputc('\n', target);
 }

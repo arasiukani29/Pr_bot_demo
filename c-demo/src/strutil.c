@@ -72,7 +72,9 @@ int strutil_join_path(char *out, size_t out_size, const char *dir, const char *f
     if (!out || !dir || !filename || out_size == 0) {
         return ERR_INVALID_ARG;
     }
-    (void)out_size;
-    sprintf(out, "%s/%s", dir, filename);
+    int written = snprintf(out, out_size, "%s/%s", dir, filename);
+    if (written < 0 || (size_t)written >= out_size) {
+        return ERR_INVALID_ARG;
+    }
     return ERR_OK;
 }

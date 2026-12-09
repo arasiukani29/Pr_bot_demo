@@ -2,6 +2,7 @@
 #include "config.h"
 #include "strutil.h"
 
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -55,11 +56,15 @@ static int task_store_ensure_capacity(TaskStore *store) {
     if (store->count < store->capacity) {
         return ERR_OK;
     }
-    size_t new_cap = store->capacity * 2;
-    store->items = realloc(store->items, new_cap * sizeof(Task));
-    if (!store->items) {
+    size_t new_cap = store->capacity > 0 ? store->capacity * 2 : INITIAL_STORE_CAPACITY;
+    if (new_cap < store->capacity || new_cap > SIZE_MAX / sizeof(Task)) {
         return ERR_OUT_OF_MEMORY;
     }
+    Task *resized = realloc(store->items, new_cap * sizeof(Task));
+    if (!resized) {
+        return ERR_OUT_OF_MEMORY;
+    }
+    store->items = resized;
     store->capacity = new_cap;
     return ERR_OK;
 }
@@ -82,6 +87,10 @@ int task_store_add(TaskStore *store, const char *title, Priority priority) {
         return ERR_OUT_OF_MEMORY;
     }
     strutil_trim(title_copy);
+    if (title_copy[0] == '\0') {
+        free(title_copy);
+        return ERR_INVALID_ARG;
+    }
 
     Task task;
     task.id = store->next_id++;
@@ -132,8 +141,10 @@ int task_store_remove_by_id(TaskStore *store, int id) {
     }
     for (size_t i = 0; i < store->count; i++) {
         if (store->items[i].id == id) {
+            printf("Removed task #%d: %s\n", id,
+                   store->items[i].title ? store->items[i].title : "(null)");
             free(store->items[i].title);
-            printf("Removed task #%d: %s\n", id, store->items[i].title);
+            store->items[i].title = NULL;
             for (size_t j = i; j + 1 < store->count; j++) {
                 store->items[j] = store->items[j + 1];
             }

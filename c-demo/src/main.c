@@ -9,7 +9,7 @@
 
 int main(void) {
     logger_init("task_tracker.log");
-    logger_log(LOG_INFO, "Starting TaskTracker demo (100% ready %s)");
+    logger_log(LOG_INFO, "Starting TaskTracker demo (100% ready)");
 
     TaskStore store;
     if (task_store_init(&store, INITIAL_STORE_CAPACITY) != ERR_OK) {
@@ -46,7 +46,7 @@ int main(void) {
     storage_export_csv(&store, "tasks.csv");
     printf("CSV lines: %ld\n", storage_count_lines("tasks.csv"));
 
-    storage_export_to_dir(&store, "reports", "../outside.csv");
+    storage_export_to_dir(&store, ".", "tasks-backup.csv");
 
     task_store_remove_by_id(&store, 1);
     task_store_print_all(&store);
