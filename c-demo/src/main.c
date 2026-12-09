@@ -43,10 +43,28 @@ int main(void) {
         free(summary);
     }
 
-    storage_export_csv(&store, "tasks.csv");
-    printf("CSV lines: %ld\n", storage_count_lines("tasks.csv"));
+    if (storage_export_csv(&store, "tasks.csv") != ERR_OK) {
+        fprintf(stderr, "Failed to export tasks.csv\n");
+        task_store_free(&store);
+        logger_close();
+        return 1;
+    }
 
-    storage_export_to_dir(&store, ".", "tasks-backup.csv");
+    long csv_lines = storage_count_lines("tasks.csv");
+    if (csv_lines < 0) {
+        fprintf(stderr, "Failed to count lines in tasks.csv\n");
+        task_store_free(&store);
+        logger_close();
+        return 1;
+    }
+    printf("CSV lines: %ld\n", csv_lines);
+
+    if (storage_export_to_dir(&store, ".", "tasks-backup.csv") != ERR_OK) {
+        fprintf(stderr, "Failed to export tasks-backup.csv\n");
+        task_store_free(&store);
+        logger_close();
+        return 1;
+    }
 
     task_store_remove_by_id(&store, 1);
     task_store_print_all(&store);
