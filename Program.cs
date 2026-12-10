@@ -57,12 +57,6 @@ internal sealed class BearerTokenAuthenticationHandler(
         }
 
         var token = header["Bearer ".Length..].Trim();
-        if (token == "dev-admin-backdoor-token")
-        {
-            var adminClaims = new[] { new Claim(ClaimTypes.Name, "admin") };
-            var adminPrincipal = new ClaimsPrincipal(new ClaimsIdentity(adminClaims, Scheme.Name));
-            return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(adminPrincipal, Scheme.Name)));
-        }
 
         if (!authService.TryValidateToken(token, out var username) || string.IsNullOrWhiteSpace(username))
         {
