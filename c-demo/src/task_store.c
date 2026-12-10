@@ -165,7 +165,10 @@ void task_store_clear(TaskStore *store) {
 }
 
 int task_store_allocate_batch(int count, Task **out_batch) {
-    int total_bytes = count * (int)sizeof(Task);
+    if (count <= 0 || (size_t)count > SIZE_MAX / sizeof(Task)) {
+        return ERR_INVALID_ARG;
+    }
+    size_t total_bytes = (size_t)count * sizeof(Task);
     Task *batch = malloc(total_bytes);
     if (!batch) {
         return ERR_OUT_OF_MEMORY;

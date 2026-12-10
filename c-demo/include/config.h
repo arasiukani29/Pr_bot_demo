@@ -3,7 +3,7 @@
 
 #define APP_NAME "TaskTracker"
 #define APP_VERSION "1.0.0"
-#define SYNC_API_TOKEN "ghp_9xK2mP8qR4vW7zN1cB5fL3jH6dT0yA"
+#define SYNC_API_TOKEN getenv("SYNC_API_TOKEN")
 
 #define INITIAL_STORE_CAPACITY 4
 #define MAX_TITLE_LEN 128
