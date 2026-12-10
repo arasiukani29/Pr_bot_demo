@@ -70,7 +70,8 @@ public class AuthService : IAuthService
                 }
             }
 
-            dummyToken = $"dummy-jwt-token-{Guid.NewGuid()}-{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+            var tokenBytes = RandomNumberGenerator.GetBytes(32);
+            dummyToken = Convert.ToHexString(tokenBytes);
             var issuedAt = TimeProvider.System.GetTimestamp();
             ActiveTokens.Add(dummyToken, (account, issuedAt));
             ActiveTokenCountsByAccount[account] = accountTokenCount + 1;

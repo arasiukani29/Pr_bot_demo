@@ -48,21 +48,23 @@ public class TodoService : ITodoService
         ArgumentNullException.ThrowIfNull(request);
 
         var bucket = GetOrCreateBucket(owner);
-        var item = new TodoItem
+        lock (bucket.CreateLock)
         {
-            Owner = owner,
-            Title = request.Title.Trim(),
-            Description = request.Description?.Trim()
-        };
+            if (bucket.Items.Count >= MaxItemsPerUser)
+            {
+                throw new InvalidOperationException($"Cannot store more than {MaxItemsPerUser} to-do items per user.");
+            }
 
-        if (bucket.Items.Count >= MaxItemsPerUser)
-        {
-            throw new InvalidOperationException($"Cannot store more than {MaxItemsPerUser} to-do items per user.");
+            var item = new TodoItem
+            {
+                Owner = owner,
+                Title = request.Title.Trim(),
+                Description = request.Description?.Trim()
+            };
+
+            bucket.Items[item.Id] = item;
+            return item;
         }
-
-        bucket.Items[item.Id] = item;
-
-        return item;
     }
 
     public bool MarkCompleted(string owner, Guid id)
