@@ -5,6 +5,8 @@ on:
     types: [opened, synchronize, reopened]
   pull_request_review_comment:
     types: [created]
+  issue_comment:
+    types: [created]
 
 permissions:
   contents: write
@@ -13,15 +15,25 @@ permissions:
 jobs:
   pr-bot:
     if: >
-      github.event_name == 'pull_request' ||
-      (github.event_name == 'pull_request_review_comment' &&
-       contains(github.event.comment.body, '@pr-bot') &&
-       github.event.comment.user.login != 'github-actions[bot]')
+      !contains(github.event.pull_request.body || github.event.issue.body || '', '@pr-bot ignore') &&
+      (
+        github.event_name == 'pull_request' ||
+        (github.event_name == 'pull_request_review_comment' &&
+         contains(github.event.comment.body, '@pr-bot') &&
+         github.event.comment.user.login != 'github-actions[bot]') ||
+        (github.event_name == 'issue_comment' &&
+         github.event.issue.pull_request != null &&
+         contains(github.event.comment.body, '@pr-bot') &&
+         github.event.comment.user.login != 'github-actions[bot]')
+      )
     runs-on: ubuntu-latest
     steps:
-      # 1. Checkout PR branch only when replying/fixing (@pr-bot)
+      # 1. Checkout PR branch only when replying/fixing (@pr-bot on review comment)
       - name: Checkout PR Branch
-        if: github.event_name == 'pull_request_review_comment'
+        if: >
+          github.event_name == 'pull_request_review_comment' &&
+          !contains(github.event.comment.body, '@pr-bot review') &&
+          !contains(github.event.comment.body, '@pr-bot help')
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.ref }}
@@ -36,8 +48,18 @@ jobs:
           token: ${{ secrets.PR_BOT_READ_TOKEN }}
           path: .pr-bot
 
-      # 3. Run PR review OR interactive @pr-bot reply/fix
-      - name: Run PR_Bot
+      # 3a. Run PR review (on pull_request events or @pr-bot review)
+      - name: Run PR_Bot (Review)
+        if: github.event_name == 'pull_request' || contains(github.event.comment.body || '', '@pr-bot review')
+        uses: ./.pr-bot
+        with:
+          github-token: ${{ secrets.PR_BOT_PAT || secrets.GITHUB_TOKEN }}
+          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
+          auto-commit-fixes: 'false'
+
+      # 3b. Run interactive @pr-bot reply/fix/help
+      - name: Run PR_Bot (Interactive)
+        if: github.event_name != 'pull_request' && !contains(github.event.comment.body || '', '@pr-bot review')
         uses: ./.pr-bot
         with:
           github-token: ${{ secrets.PR_BOT_PAT || secrets.GITHUB_TOKEN }}
