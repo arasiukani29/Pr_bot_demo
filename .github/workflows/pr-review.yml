@@ -27,4 +27,4 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
-          loading-gif-url: https://github.com/user-attachments/assets/<your-id>
+          loading-gif-url: https://raw.githubusercontent.com/arasiukani29/pr-bot-assets/main/pr-bot-reviewing.gif
