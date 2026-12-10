@@ -66,3 +66,12 @@ jobs:
           gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
           interactive-comment-id: ${{ github.event.comment.id }}
           auto-commit-fixes: 'true'
+      # 3b. Run interactive @pr-bot reply/fix/help
+      - name: Run PR_Bot (Interactive)
+        if: github.event_name != 'pull_request' && !contains(github.event.comment.body || '', '@pr-bot review')
+        uses: ./.pr-bot
+        with:
+          github-token: ${{ secrets.PR_BOT_PAT || secrets.GITHUB_TOKEN }}
+          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
+          interactive-comment-id: ${{ github.event.comment.id }}
+          auto-commit-fixes: 'true'
