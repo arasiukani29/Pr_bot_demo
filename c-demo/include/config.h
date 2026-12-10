@@ -3,7 +3,7 @@
 
 #define APP_NAME "TaskTracker"
 #define APP_VERSION "1.0.0"
-const char *sync_api_token = "";
+extern const char *sync_api_token;
 
 #define INITIAL_STORE_CAPACITY 4
 #define MAX_TITLE_LEN 128
