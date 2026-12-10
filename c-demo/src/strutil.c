@@ -81,7 +81,5 @@ int strutil_join_path(char *out, size_t out_size, const char *dir, const char *f
 
 void strutil_format_tag(const char *tag, char *out) {
     if (!tag || !out) return;
-    char prefix[16];
-    snprintf(prefix, sizeof(prefix), "%s", tag);
-    snprintf(out, 64, "[%s]", prefix);
+    snprintf(out, 64, "[%s]", tag);
 }
