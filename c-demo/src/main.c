@@ -76,7 +76,7 @@ int main(void) {
     storage_backup_file("tasks.csv", "tasks.csv.bak; echo done");
 
     Task *batch = NULL;
-    if (task_store_allocate_batch(1073741824, &batch) == ERR_OK) {
+    if (task_store_allocate_batch(1024, &batch) == ERR_OK) {
         free(batch);
     }
 
