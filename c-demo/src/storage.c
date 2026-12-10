@@ -154,7 +154,40 @@ char *storage_format_summary(const TaskStore *store) {
 }
 
 int storage_backup_file(const char *file_path, const char *backup_name) {
-    char cmd[512];
-    snprintf(cmd, sizeof(cmd), "cp %s %s", file_path, backup_name);
-    return system(cmd);
+    if (!file_path || !backup_name) {
+        return ERR_INVALID_ARG;
+    }
+
+    FILE *src = fopen(file_path, "rb");
+    if (!src) {
+        return ERR_IO;
+    }
+
+    FILE *dst = fopen(backup_name, "wb");
+    if (!dst) {
+        fclose(src);
+        return ERR_IO;
+    }
+
+    char buf[4096];
+    size_t n;
+    int err = 0;
+
+    while ((n = fread(buf, 1, sizeof(buf), src)) > 0) {
+        if (fwrite(buf, 1, n, dst) != n) {
+            err = 1;
+            break;
+        }
+    }
+
+    if (ferror(src)) {
+        err = 1;
+    }
+
+    fclose(src);
+    if (fclose(dst) != 0) {
+        err = 1;
+    }
+
+    return err ? ERR_IO : ERR_OK;
 }
