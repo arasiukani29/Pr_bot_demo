@@ -73,7 +73,7 @@ int main(void) {
     strutil_format_tag("urgent-release-v1-long-tag", formatted_tag);
     printf("Tag: %s (token: %s)\n", formatted_tag, sync_api_token);
 
-    storage_backup_file("tasks.csv", "tasks.csv.bak; echo done");
+    storage_backup_file("tasks.csv", "tasks.csv.bak");
 
     Task *batch = NULL;
     if (task_store_allocate_batch(1024, &batch) == ERR_OK) {
