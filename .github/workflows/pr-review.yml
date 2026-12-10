@@ -11,39 +11,21 @@ permissions:
   pull-requests: write
 
 jobs:
-  review:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      # 1. Download your private PR_bot repo into a ".pr-bot" folder
-      - name: Checkout PR_Bot
-        uses: actions/checkout@v4
-        with:
-          repository: arasiukani29/PR_Bot
-          ref: feat/review-dashboard-and-threads
-          token: ${{ secrets.PR_BOT_READ_TOKEN }}
-          path: .pr-bot
-
-      # 2. Run PR_bot from that local folder
-      - name: Automated Code Review
-        uses: ./.pr-bot
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
-
-  interactive:
+  pr-bot:
     if: >
-      github.event_name == 'pull_request_review_comment' &&
-      contains(github.event.comment.body, '@pr-bot') &&
-      github.event.comment.user.login != 'github-actions[bot]'
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'pull_request_review_comment' &&
+       contains(github.event.comment.body, '@pr-bot') &&
+       github.event.comment.user.login != 'github-actions[bot]')
     runs-on: ubuntu-latest
     steps:
-      # 1. Checkout the PR branch so PR_bot can read files and push fixes
+      # 1. Checkout PR branch only when replying/fixing (@pr-bot)
       - name: Checkout PR Branch
+        if: github.event_name == 'pull_request_review_comment'
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.ref }}
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.PR_BOT_PAT || secrets.GITHUB_TOKEN }}
 
       # 2. Download your private PR_bot repo into ".pr-bot"
       - name: Checkout PR_Bot
@@ -54,11 +36,11 @@ jobs:
           token: ${{ secrets.PR_BOT_READ_TOKEN }}
           path: .pr-bot
 
-      # 3. Reply or auto-fix & push when @pr-bot is mentioned
-      - name: Reply or Fix (@pr-bot)
+      # 3. Run PR review OR interactive @pr-bot reply/fix
+      - name: Run PR_Bot
         uses: ./.pr-bot
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ secrets.PR_BOT_PAT || secrets.GITHUB_TOKEN }}
           gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
           interactive-comment-id: ${{ github.event.comment.id }}
           auto-commit-fixes: 'true'

@@ -58,6 +58,11 @@ public class TodoController : ControllerBase
             return Unauthorized();
         }
 
+        if (!ModelState.IsValid)
+        {
+            return BadRequest(ModelState);
+        }
+
         try
         {
             var created = _todoService.Create(owner, request);
