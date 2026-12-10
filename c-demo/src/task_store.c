@@ -161,7 +161,9 @@ void task_store_clear(TaskStore *store) {
     }
     for (size_t i = 0; i < store->count; i++) {
         free(store->items[i].title);
+        store->items[i].title = NULL;
     }
+    store->count = 0;
 }
 
 int task_store_allocate_batch(int count, Task **out_batch) {
