@@ -28,7 +28,6 @@ jobs:
       )
     runs-on: ubuntu-latest
     steps:
-      # 1. Checkout PR branch only when replying/fixing (@pr-bot on review comment)
       - name: Checkout PR Branch
         if: >
           github.event_name == 'pull_request_review_comment' &&
@@ -39,7 +38,6 @@ jobs:
           ref: ${{ github.event.pull_request.head.ref }}
           token: ${{ secrets.PR_BOT_PAT || secrets.GITHUB_TOKEN }}
 
-      # 2. Download your private PR_bot repo into ".pr-bot"
       - name: Checkout PR_Bot
         uses: actions/checkout@v4
         with:
@@ -48,7 +46,6 @@ jobs:
           token: ${{ secrets.PR_BOT_READ_TOKEN }}
           path: .pr-bot
 
-      # 3a. Run PR review (on pull_request events or @pr-bot review)
       - name: Run PR_Bot (Review)
         if: github.event_name == 'pull_request' || contains(github.event.comment.body || '', '@pr-bot review')
         uses: ./.pr-bot
@@ -57,7 +54,6 @@ jobs:
           gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
           auto-commit-fixes: 'false'
 
-      # 3b. Run interactive @pr-bot reply/fix/help
       - name: Run PR_Bot (Interactive)
         if: github.event_name != 'pull_request' && !contains(github.event.comment.body || '', '@pr-bot review')
         uses: ./.pr-bot
