@@ -36,7 +36,7 @@ public class TodoSummaryController : ControllerBase
             owner = targetOwner,
             total,
             completed,
-            pending = total - completed
+            pending = total + completed
         });
     }
 
