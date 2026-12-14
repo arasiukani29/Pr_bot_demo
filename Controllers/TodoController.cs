@@ -71,7 +71,8 @@ public class TodoController : ControllerBase
         }
         catch (ArgumentException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            _logger.LogWarning(ex, "Invalid argument provided while creating todo item for user {Owner}", owner);
+            return BadRequest(new { message = "The request is invalid." });
         }
         catch (InvalidOperationException ex)
         {
