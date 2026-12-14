@@ -1,52 +1,48 @@
-name: PR Review Bot
-
+name: Trigger AI PR Review
+ 
 on:
   pull_request:
     types: [opened, synchronize, reopened]
-  pull_request_review_comment:
-    types: [created]
   issue_comment:
     types: [created]
-
+  pull_request_review_comment:
+    types: [created]
+ 
+# Write permissions for posting reviews/comments and auto-committing @ai-reviewer fixes
 permissions:
   contents: write
   pull-requests: write
-
+  issues: write
+ 
 jobs:
-  pr-bot:
-    if: >
-      !contains(github.event.pull_request.body || github.event.issue.body || '', '@pr-bot ignore') &&
-      (
-        github.event_name == 'pull_request' ||
-        (
-          (github.event_name == 'pull_request_review_comment' ||
-           (github.event_name == 'issue_comment' && github.event.issue.pull_request != null)) &&
-          contains(github.event.comment.body, '@pr-bot') &&
-          github.event.comment.user.login != 'github-actions[bot]'
-        )
-      )
+  ai-review:
+    name: Autonomous Code Review
     runs-on: ubuntu-latest
+    if: >
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request != null && contains(github.event.comment.body, '@ai-reviewer')) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@ai-reviewer'))
     steps:
-      - name: Checkout PR Branch
-        if: >
-          github.event_name == 'pull_request_review_comment' &&
-          !contains(github.event.comment.body, '@pr-bot review') &&
-          !contains(github.event.comment.body, '@pr-bot help')
+      # 1. Checkout caller repository code
+      - name: Checkout Target Repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.ref }}
-          token: ${{ secrets.PR_BOT_PAT || secrets.GITHUB_TOKEN }}
-
-      - name: Checkout PR_Bot
+          fetch-depth: 0
+ 
+      # 2. Checkout your private review bot using read-only token
+      - name: Checkout Private Review Bot Engine
         uses: actions/checkout@v4
         with:
-          repository: arasiukani29/PR_Bot
-          ref: main
-          token: ${{ secrets.PR_BOT_READ_TOKEN }}
-          path: .pr-bot
-
-      - name: Run PR_Bot
-        uses: ./.pr-bot
+          repository: RohitKeshavala/PR_Review_Bot
+          token: ${{ secrets.PR_BOT_READ_TOKEN }} # Secret stored in caller repo settings
+          path: .pr-bot-runner
+          ref: feat-bot-main
+ 
+      # 3. Run the review bot composite action directly from the cloned folder
+      - name: Run Review Bot
+        uses: ./.pr-bot-runner
         with:
-          github-token: ${{ secrets.PR_BOT_PAT || secrets.GITHUB_TOKEN }}
           gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          target-path: '.'
+          fail-on-changes: 'true'
