@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: RohitKeshavala/PR_Review_Bot
-          token: ${{ secrets.PR_BOT_READ_TOKEN }} # Secret stored in caller repo settings
+          token: ${{ secrets.PR_BOT_READ}} # Secret stored in caller repo settings
           path: .pr-bot-runner
           ref: feat-bot-main
  
