@@ -84,7 +84,7 @@ public class TodoService : ITodoService
                 return true;
             }
 
-            var updated = existing with { IsCompleted = true };
+            var updated = existing with { IsCompleted = !existing.IsCompleted };
             if (bucket.Items.TryUpdate(id, updated, existing))
             {
                 return true;

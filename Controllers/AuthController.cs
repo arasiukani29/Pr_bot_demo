@@ -20,17 +20,11 @@ public class AuthController : ControllerBase
     [HttpPost("login")]
     public IActionResult Login([FromBody] LoginRequestDto? request)
     {
-        if (request is null)
-        {
-            _logger.LogWarning("Login attempt failed: Request body is null.");
-            return BadRequest(new { message = "Request body cannot be null." });
-        }
-
         if (!ModelState.IsValid)
         {
             _logger.LogWarning(
                 "Login attempt failed: Invalid model state for user '{Username}'.",
-                request.Username
+                request!.Username
             );
             return BadRequest(ModelState);
         }
