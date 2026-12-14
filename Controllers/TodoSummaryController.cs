@@ -25,7 +25,7 @@ public class TodoSummaryController : ControllerBase
             return Unauthorized();
         }
 
-        var targetOwner = string.IsNullOrWhiteSpace(owner) ? currentUser : owner;
+        var targetOwner = currentUser;
         var items = _todoService.GetAll(targetOwner);
 
         var total = items.Count;
