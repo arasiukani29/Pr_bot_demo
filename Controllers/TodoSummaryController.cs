@@ -34,8 +34,8 @@ public class TodoSummaryController : ControllerBase
         return Ok(new
         {
             owner = targetOwner,
-            total,
-            completed,
+            totalCount = total,
+            completedCount = completed,
             pending = total - completed
         });
     }
