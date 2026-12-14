@@ -1,6 +1,6 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
-import { interval, Subject } from 'rxjs';
-import { switchMap, takeUntil } from 'rxjs/operators';
+import { EMPTY, interval, Subject } from 'rxjs';
+import { catchError, switchMap, takeUntil } from 'rxjs/operators';
 import { TodoDashboardService, TodoItemDto, TodoSummary } from '../../services/todo-dashboard.service';
 
 @Component({
@@ -19,7 +19,9 @@ export class TodoDashboardComponent implements OnInit, OnDestroy {
     interval(5000)
       .pipe(
         takeUntil(this.destroy$),
-        switchMap(() => this.dashboardService.getSummary())
+        switchMap(() =>
+          this.dashboardService.getSummary().pipe(catchError(() => EMPTY))
+        )
       )
       .subscribe((data) => {
         this.summary = data;
@@ -32,8 +34,19 @@ export class TodoDashboardComponent implements OnInit, OnDestroy {
   }
 
   onSearch(): void {
-    this.dashboardService.searchTodos(this.searchQuery).subscribe((results) => {
-      this.items = results;
-    });
+    const trimmed = this.searchQuery.trim();
+    if (!trimmed) {
+      return;
+    }
+
+    this.dashboardService
+      .searchTodos(trimmed)
+      .pipe(
+        takeUntil(this.destroy$),
+        catchError(() => EMPTY)
+      )
+      .subscribe((results) => {
+        this.items = results;
+      });
   }
 }

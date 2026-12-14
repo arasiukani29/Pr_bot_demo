@@ -46,6 +46,7 @@ public class TodoService : ITodoService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
         ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.Title);
 
         var bucket = GetOrCreateBucket(owner);
         lock (bucket.CreateLock)

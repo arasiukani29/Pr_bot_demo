@@ -17,7 +17,7 @@ public class TodoSummaryController : ControllerBase
     }
 
     [HttpGet]
-    public IActionResult GetSummary([FromQuery] string? owner = null)
+    public IActionResult GetSummary()
     {
         var currentUser = User.Identity?.Name;
         if (string.IsNullOrWhiteSpace(currentUser))
@@ -34,8 +34,8 @@ public class TodoSummaryController : ControllerBase
         return Ok(new
         {
             owner = targetOwner,
-            totalCount = total,
-            completedCount = completed,
+            total,
+            completed,
             pending = total - completed
         });
     }
@@ -65,5 +65,6 @@ public class TodoSummaryController : ControllerBase
 
 public class TodoSearchRequest
 {
+    [System.ComponentModel.DataAnnotations.StringLength(120)]
     public string Query { get; set; } = string.Empty;
 }
