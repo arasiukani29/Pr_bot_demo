@@ -1,5 +1,5 @@
 name: PR Review Bot
- 
+
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -7,11 +7,11 @@ on:
     types: [created]
   issue_comment:
     types: [created]
- 
+
 permissions:
   contents: write
   pull-requests: write
- 
+
 jobs:
   pr-bot:
     if: >
@@ -29,14 +29,14 @@ jobs:
     steps:
       - name: Checkout PR Branch
         if: >
-          github.event_name == 'pull_request_review_comment' &&
-          !contains(github.event.comment.body, '@pr-bot review') &&
-          !contains(github.event.comment.body, '@pr-bot help')
+          !contains(github.event.comment.body || '', '@pr-bot review') &&
+          !contains(github.event.comment.body || '', '@pr-bot help') &&
+          (github.event_name == 'pull_request_review_comment' || github.event_name == 'issue_comment')
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.ref }}
           token: ${{ secrets.PR_BOT_PAT || secrets.GITHUB_TOKEN }}
- 
+
       - name: Checkout PR_Bot
         uses: actions/checkout@v4
         with:
@@ -44,7 +44,7 @@ jobs:
           ref: main
           token: ${{ secrets.PR_BOT_READ_TOKEN }}
           path: .pr-bot
- 
+
       - name: Run PR_Bot
         uses: ./.pr-bot
         with:
