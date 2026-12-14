@@ -49,7 +49,12 @@ public class TodoSummaryController : ControllerBase
             return Unauthorized();
         }
 
-        var query = request!.Query.Trim();
+        if (request is null || string.IsNullOrWhiteSpace(request.Query))
+        {
+            return BadRequest(new { message = "Search query cannot be empty." });
+        }
+
+        var query = request.Query.Trim();
         var items = _todoService.GetAll(currentUser)
             .Where(x => x.Title.Contains(query, StringComparison.OrdinalIgnoreCase))
             .ToArray();

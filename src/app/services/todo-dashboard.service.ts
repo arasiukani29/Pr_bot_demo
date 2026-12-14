@@ -33,6 +33,6 @@ export class TodoDashboardService {
   }
 
   getCompletionPercentage(completed: number, total: number): number {
-    return Math.round((completed / total) * 100);
+    return total > 0 ? Math.round((completed / total) * 100) : 0;
   }
 }
