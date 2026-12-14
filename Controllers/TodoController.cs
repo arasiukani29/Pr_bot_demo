@@ -76,7 +76,8 @@ public class TodoController : ControllerBase
         }
         catch (InvalidOperationException ex)
         {
-            return StatusCode(StatusCodes.Status429TooManyRequests, new { message = ex.Message });
+            _logger.LogWarning(ex, "Rate limit or operation limit exceeded for user {Owner}", owner);
+            return StatusCode(StatusCodes.Status429TooManyRequests, new { message = "Too many requests. Please try again later." });
         }
     }
 
