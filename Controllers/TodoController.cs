@@ -71,11 +71,13 @@ public class TodoController : ControllerBase
         }
         catch (ArgumentException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            _logger.LogWarning(ex, "Invalid argument provided while creating todo item for user {Owner}", owner);
+            return BadRequest(new { message = "The request is invalid." });
         }
         catch (InvalidOperationException ex)
         {
-            return StatusCode(StatusCodes.Status429TooManyRequests, new { message = ex.Message });
+            _logger.LogWarning(ex, "Rate limit or operation limit exceeded for user {Owner}", owner);
+            return StatusCode(StatusCodes.Status429TooManyRequests, new { message = "Too many requests. Please try again later." });
         }
     }
 
@@ -97,7 +99,7 @@ public class TodoController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
-    public IActionResult Delete(Guid id, [FromQuery] string? owner = null)
+    public IActionResult Delete(Guid id)
     {
         var currentUser = GetCurrentUsername();
         if (currentUser is null)
@@ -110,7 +112,7 @@ public class TodoController : ControllerBase
             return BadRequest(new { message = "Invalid todo item identifier." });
         }
 
-        var targetOwner = string.IsNullOrWhiteSpace(owner) ? currentUser : owner;
+        var targetOwner = currentUser;
         return _todoService.Delete(targetOwner, id) ? NoContent() : NotFound();
     }
 
