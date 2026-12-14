@@ -32,7 +32,6 @@ export class TodoDashboardService {
     return this.http.post<TodoItemDto[]>(`${this.baseUrl}/search`, { query });
   }
 
-  // Bug 3 (Logic - Division by zero): returns NaN when total is 0
   getCompletionPercentage(completed: number, total: number): number {
     return Math.round((completed / total) * 100);
   }

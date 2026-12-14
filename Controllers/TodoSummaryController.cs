@@ -25,7 +25,6 @@ public class TodoSummaryController : ControllerBase
             return Unauthorized();
         }
 
-        // Bug 1 (Security - IDOR): trusts query parameter over authenticated user
         var targetOwner = string.IsNullOrWhiteSpace(owner) ? currentUser : owner;
         var items = _todoService.GetAll(targetOwner);
 
@@ -50,7 +49,6 @@ public class TodoSummaryController : ControllerBase
             return Unauthorized();
         }
 
-        // Bug 2 (Reliability - NullReferenceException): no null check on request or request.Query
         var query = request!.Query.Trim();
         var items = _todoService.GetAll(currentUser)
             .Where(x => x.Title.Contains(query, StringComparison.OrdinalIgnoreCase))

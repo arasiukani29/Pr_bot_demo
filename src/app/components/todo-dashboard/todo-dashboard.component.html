@@ -15,7 +15,6 @@
 
   <ul class="todo-list">
     <li *ngFor="let item of items">
-      <!-- Bug 5 (Security - XSS): binding raw title via innerHTML -->
       <span [innerHTML]="item.title"></span>
     </li>
   </ul>

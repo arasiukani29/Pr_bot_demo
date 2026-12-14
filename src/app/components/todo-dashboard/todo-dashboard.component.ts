@@ -15,7 +15,6 @@ export class TodoDashboardComponent implements OnInit {
   constructor(private dashboardService: TodoDashboardService) {}
 
   ngOnInit(): void {
-    // Bug 4 (Resource / Memory Leak): interval subscription is never unsubscribed in ngOnDestroy
     interval(5000)
       .pipe(switchMap(() => this.dashboardService.getSummary()))
       .subscribe((data) => {
