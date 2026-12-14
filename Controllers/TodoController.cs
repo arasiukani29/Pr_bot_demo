@@ -58,7 +58,7 @@ public class TodoController : ControllerBase
             return Unauthorized();
         }
 
-        if (!ModelState.IsValid)
+        if (request is null || !ModelState.IsValid)
         {
             return BadRequest(ModelState);
         }
