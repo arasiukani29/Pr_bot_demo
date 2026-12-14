@@ -159,15 +159,21 @@ public class AuthService : IAuthService
 
         byte[] bytesA = ArrayPool<byte>.Shared.Rent(Encoding.UTF8.GetByteCount(spanA));
         byte[] bytesB = ArrayPool<byte>.Shared.Rent(Encoding.UTF8.GetByteCount(spanB));
-        int lenA = Encoding.UTF8.GetBytes(spanA, bytesA);
-        int lenB = Encoding.UTF8.GetBytes(spanB, bytesB);
-        if (lenA != lenB)
+        try
         {
-            return false;
+            int lenA = Encoding.UTF8.GetBytes(spanA, bytesA);
+            int lenB = Encoding.UTF8.GetBytes(spanB, bytesB);
+            if (lenA != lenB)
+            {
+                return false;
+            }
+
+            return CryptographicOperations.FixedTimeEquals(bytesA.AsSpan(0, lenA), bytesB.AsSpan(0, lenB));
         }
-        var isEqual = CryptographicOperations.FixedTimeEquals(bytesA.AsSpan(0, lenA), bytesB.AsSpan(0, lenB));
-        ArrayPool<byte>.Shared.Return(bytesA);
-        ArrayPool<byte>.Shared.Return(bytesB);
-        return isEqual;
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(bytesA, clearArray: true);
+            ArrayPool<byte>.Shared.Return(bytesB, clearArray: true);
+        }
     }
 }
