@@ -71,7 +71,8 @@ int main(void) {
 
     char formatted_tag[64];
     strutil_format_tag("urgent-release-v1-long-tag", formatted_tag);
-    printf("Tag: %s (token: %s)\n", formatted_tag, sync_api_token);
+    const char *token = sync_api_token ? sync_api_token : "N/A";
+    printf("Tag: %s (token: %s)\n", formatted_tag, token);
 
     storage_backup_file("tasks.csv", "tasks.csv.bak");
 
