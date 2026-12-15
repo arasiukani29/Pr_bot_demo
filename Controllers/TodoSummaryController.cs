@@ -49,12 +49,16 @@ public class TodoSummaryController : ControllerBase
             return Unauthorized();
         }
 
-        if (request is null || string.IsNullOrWhiteSpace(request.Query))
+        if (request is null || !ModelState.IsValid || string.IsNullOrWhiteSpace(request.Query))
         {
-            return BadRequest(new { message = "Search query cannot be empty." });
+            return BadRequest(new { message = "Search query cannot be empty or invalid." });
         }
 
         var query = request.Query.Trim();
+        if (query.Length > 120)
+        {
+            return BadRequest(new { message = "Search query cannot exceed 120 characters." });
+        }
         var items = _todoService.GetAll(currentUser)
             .Where(x => x.Title.Contains(query, StringComparison.OrdinalIgnoreCase))
             .ToArray();
