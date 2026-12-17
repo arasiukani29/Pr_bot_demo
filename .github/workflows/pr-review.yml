@@ -17,6 +17,8 @@ permissions:
 
 jobs:
   pr-bot:
+    env:
+      ISSUE_BASE_BRANCH: 'feature/todo-dashboard'
     if: >
       !contains(github.event.pull_request.body || github.event.issue.body || '', '@pr-bot ignore') &&
       (
@@ -41,10 +43,11 @@ jobs:
           ref: ${{ github.event.pull_request.head.ref }}
           token: ${{ secrets.PR_BOT_PAT || secrets.GITHUB_TOKEN }}
 
-      - name: Checkout Default Branch for Issue-to-PR
+      - name: Checkout Base Branch for Issue-to-PR
         if: github.event_name == 'issues'
         uses: actions/checkout@v4
         with:
+          ref: ${{ env.ISSUE_BASE_BRANCH }}
           fetch-depth: 0
           token: ${{ secrets.PR_BOT_PAT || secrets.GITHUB_TOKEN }}
 
@@ -67,3 +70,4 @@ jobs:
         with:
           github-token: ${{ secrets.PR_BOT_PAT || secrets.GITHUB_TOKEN }}
           gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
+          base-branch: ${{ env.ISSUE_BASE_BRANCH }}
