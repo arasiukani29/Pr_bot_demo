@@ -45,27 +45,17 @@ public class TodoService : ITodoService
     public TodoItem Create(string owner, CreateTodoRequest request)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentException.ThrowIfNullOrWhiteSpace(request.Title);
 
         var bucket = GetOrCreateBucket(owner);
-        lock (bucket.CreateLock)
+        var item = new TodoItem
         {
-            if (bucket.Items.Count >= MaxItemsPerUser)
-            {
-                throw new InvalidOperationException($"Cannot store more than {MaxItemsPerUser} to-do items per user.");
-            }
+            Owner = owner,
+            Title = request.Title.Trim(),
+            Description = request.Description?.Trim()
+        };
 
-            var item = new TodoItem
-            {
-                Owner = owner,
-                Title = request.Title.Trim(),
-                Description = request.Description?.Trim()
-            };
-
-            bucket.Items[item.Id] = item;
-            return item;
-        }
+        bucket.Items[item.Id] = item;
+        return item;
     }
 
     public bool MarkCompleted(string owner, Guid id)
