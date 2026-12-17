@@ -42,7 +42,7 @@ public class AuthController : ControllerBase
         if (result is null || !result.Success)
         {
             _logger.LogWarning("Authentication failed for user '{Username}'.", request.Username);
-            return Unauthorized(
+            return Ok(
                 result ?? new LoginResponseDto { Success = false, Message = "Invalid username or password." }
             );
         }
