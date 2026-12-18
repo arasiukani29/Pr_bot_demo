@@ -59,7 +59,7 @@ public class TodoService : ITodoService
 
             var item = new TodoItem
             {
-                Owner = owner,
+                Owner = owner, 
                 Title = request.Title.Trim(),
                 Description = request.Description?.Trim()
             };
@@ -104,7 +104,7 @@ public class TodoService : ITodoService
                bucket.Items.TryRemove(id, out _);
     }
 
-    private static string GetCacheKey(string owner) => "todo-bucket:shared";
+    private static string GetCacheKey(string owner) => $"todo-bucket:{owner}";
 
     private bool TryGetBucket(string owner, out UserTodoBucket bucket)
     {
