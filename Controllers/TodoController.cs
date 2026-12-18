@@ -60,7 +60,7 @@ public class TodoController : ControllerBase
 
         if (request is null || !ModelState.IsValid)
         {
-            return BadRequest(ModelState);
+            return BadRequest(new ValidationProblemDetails(ModelState));
         }
 
         try
@@ -78,6 +78,43 @@ public class TodoController : ControllerBase
         {
             _logger.LogWarning(ex, "Rate limit or operation limit exceeded for user {Owner}", owner);
             return StatusCode(StatusCodes.Status429TooManyRequests, new { message = "Too many requests. Please try again later." });
+        }
+    }
+
+    [HttpPut("{id:guid}")]
+    public IActionResult Update(Guid id, [FromBody] UpdateTodoRequest request)
+    {
+        var owner = GetCurrentUsername();
+        if (owner is null)
+        {
+            return Unauthorized();
+        }
+
+        if (id == Guid.Empty)
+        {
+            return BadRequest(new { message = "Invalid todo item identifier." });
+        }
+
+        if (request is null || !ModelState.IsValid)
+        {
+            return BadRequest(new ValidationProblemDetails(ModelState));
+        }
+
+        try
+        {
+            var updated = _todoService.Update(owner, id, request);
+            if (updated is null)
+            {
+                return NotFound();
+            }
+
+            _logger.LogInformation("Updated todo item {TodoId} for user {Owner}", id, owner);
+            return Ok(updated);
+        }
+        catch (ArgumentException ex)
+        {
+            _logger.LogWarning(ex, "Invalid argument provided while updating todo item {TodoId} for user {Owner}", id, owner);
+            return BadRequest(new { message = "The request is invalid." });
         }
     }
 
