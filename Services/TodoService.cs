@@ -62,15 +62,20 @@ public class TodoService : ITodoService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
         ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.Title);
 
         if (!TryGetBucket(owner, out var bucket))
         {
             return null;
         }
 
-        const int maxAttempts = 3;
-        for (var attempt = 0; attempt < maxAttempts && bucket.Items.TryGetValue(id, out var existing); attempt++)
+        while (bucket.Items.TryGetValue(id, out var existing))
         {
+            if (!string.Equals(existing.Owner, owner, StringComparison.Ordinal))
+            {
+                return null;
+            }
+
             var updated = existing with
             {
                 Title = request.Title.Trim(),
@@ -121,7 +126,7 @@ public class TodoService : ITodoService
                bucket.Items.TryRemove(id, out _);
     }
 
-    private static string GetCacheKey(string owner) => "todo-bucket:shared";
+    private static string GetCacheKey(string owner) => $"todo-bucket:{owner}";
 
     private bool TryGetBucket(string owner, out UserTodoBucket bucket)
     {

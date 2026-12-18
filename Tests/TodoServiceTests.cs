@@ -99,4 +99,35 @@ public class TodoServiceTests
         Assert.NotNull(fetched);
         Assert.Equal("User1 Todo", fetched.Title);
     }
+
+    [Fact]
+    public void Update_NullRequest_ThrowsArgumentNullException()
+    {
+        var owner = "testuser";
+        var created = _todoService.Create(owner, new CreateTodoRequest { Title = "Initial" });
+
+        Assert.Throws<ArgumentNullException>(() => _todoService.Update(owner, created.Id, null!));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Update_EmptyOrWhitespaceTitle_ThrowsArgumentException(string invalidTitle)
+    {
+        var owner = "testuser";
+        var created = _todoService.Create(owner, new CreateTodoRequest { Title = "Initial" });
+        var updateRequest = new UpdateTodoRequest { Title = invalidTitle };
+
+        Assert.Throws<ArgumentException>(() => _todoService.Update(owner, created.Id, updateRequest));
+    }
+
+    [Fact]
+    public void Update_NullTitle_ThrowsArgumentNullException()
+    {
+        var owner = "testuser";
+        var created = _todoService.Create(owner, new CreateTodoRequest { Title = "Initial" });
+        var updateRequest = new UpdateTodoRequest { Title = null! };
+
+        Assert.Throws<ArgumentNullException>(() => _todoService.Update(owner, created.Id, updateRequest));
+    }
 }

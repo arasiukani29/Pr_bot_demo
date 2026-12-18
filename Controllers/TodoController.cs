@@ -60,7 +60,7 @@ public class TodoController : ControllerBase
 
         if (request is null || !ModelState.IsValid)
         {
-            return BadRequest(ModelState);
+            return BadRequest(new ValidationProblemDetails(ModelState));
         }
 
         try
@@ -97,7 +97,7 @@ public class TodoController : ControllerBase
 
         if (request is null || !ModelState.IsValid)
         {
-            return BadRequest(ModelState);
+            return BadRequest(new ValidationProblemDetails(ModelState));
         }
 
         try

@@ -22,6 +22,7 @@ public class CreateTodoRequest
 {
     [Required]
     [StringLength(120, MinimumLength = 1)]
+    [RegularExpression(@".*\S.*", ErrorMessage = "Title cannot be empty or whitespace.")]
     public string Title { get; set; } = string.Empty;
 
     [StringLength(500)]
@@ -35,6 +36,7 @@ public class UpdateTodoRequest
 {
     [Required]
     [StringLength(120, MinimumLength = 1)]
+    [RegularExpression(@".*\S.*", ErrorMessage = "Title cannot be empty or whitespace.")]
     public string Title { get; set; } = string.Empty;
 
     [StringLength(500)]
