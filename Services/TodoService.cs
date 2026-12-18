@@ -69,9 +69,10 @@ public class TodoService : ITodoService
             return null;
         }
 
-        while (bucket.Items.TryGetValue(id, out var existing))
+        lock (bucket.CreateLock)
         {
-            if (!string.Equals(existing.Owner, owner, StringComparison.Ordinal))
+            if (!bucket.Items.TryGetValue(id, out var existing) ||
+                !string.Equals(existing.Owner, owner, StringComparison.Ordinal))
             {
                 return null;
             }
@@ -82,13 +83,9 @@ public class TodoService : ITodoService
                 Description = request.Description?.Trim()
             };
 
-            if (bucket.Items.TryUpdate(id, updated, existing))
-            {
-                return updated;
-            }
+            bucket.Items[id] = updated;
+            return updated;
         }
-
-        return null;
     }
 
     public bool MarkCompleted(string owner, Guid id)
