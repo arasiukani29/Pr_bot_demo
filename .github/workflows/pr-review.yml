@@ -18,12 +18,18 @@ permissions:
 jobs:
   pr-bot:
     env:
-      ISSUE_BASE_BRANCH: 'feature/todo-dashboard'
+      ISSUE_BASE_BRANCH: 'feature/java-demo'
     if: >
       !contains(github.event.pull_request.body || github.event.issue.body || '', '@pr-bot ignore') &&
       (
         github.event_name == 'pull_request' ||
         github.event_name == 'issues' ||
+        (
+          github.event_name == 'issue_comment' &&
+          github.event.issue.pull_request == null &&
+          contains(github.event.comment.body, '@pr-bot fix') &&
+          github.event.comment.user.login != 'github-actions[bot]'
+        ) ||
         (
           (github.event_name == 'pull_request_review_comment' ||
            (github.event_name == 'issue_comment' && github.event.issue.pull_request != null)) &&
@@ -37,14 +43,15 @@ jobs:
         if: >
           !contains(github.event.comment.body || '', '@pr-bot review') &&
           !contains(github.event.comment.body || '', '@pr-bot help') &&
-          (github.event_name == 'pull_request_review_comment' || github.event_name == 'issue_comment')
+          (github.event_name == 'pull_request_review_comment' ||
+           (github.event_name == 'issue_comment' && github.event.issue.pull_request != null))
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.ref }}
           token: ${{ secrets.PR_BOT_PAT || secrets.GITHUB_TOKEN }}
 
       - name: Checkout Base Branch for Issue-to-PR
-        if: github.event_name == 'issues'
+        if: github.event_name == 'issues' || (github.event_name == 'issue_comment' && github.event.issue.pull_request == null)
         uses: actions/checkout@v4
         with:
           ref: ${{ env.ISSUE_BASE_BRANCH }}
@@ -52,7 +59,7 @@ jobs:
           token: ${{ secrets.PR_BOT_PAT || secrets.GITHUB_TOKEN }}
 
       - name: Configure Git Identity for Issue-to-PR
-        if: github.event_name == 'issues'
+        if: github.event_name == 'issues' || (github.event_name == 'issue_comment' && github.event.issue.pull_request == null)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
