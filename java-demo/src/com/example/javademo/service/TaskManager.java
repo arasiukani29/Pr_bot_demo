@@ -86,6 +86,9 @@ public class TaskManager {
     }
 
     public List<Task> searchByKeyword(String keyword) {
+        if (keyword == null) {
+            return List.of();
+        }
         String normalized = keyword.toLowerCase(Locale.ROOT);
         return tasks.values().stream()
                 .filter(task -> task.title().toLowerCase(Locale.ROOT).contains(normalized))
@@ -94,9 +97,10 @@ public class TaskManager {
 
     public int removeCompletedTasks() {
         int removed = 0;
-        for (Task task : tasks.values()) {
-            if (task.completed()) {
-                tasks.remove(task.id());
+        var iterator = tasks.values().iterator();
+        while (iterator.hasNext()) {
+            if (iterator.next().completed()) {
+                iterator.remove();
                 removed++;
             }
         }
@@ -104,14 +108,23 @@ public class TaskManager {
     }
 
     public Path exportReportToDir(String baseDir, String fileName) {
-        Path target = Path.of(baseDir).resolve(fileName);
+        Path basePath = Path.of(baseDir).toAbsolutePath().normalize();
+        Path target = basePath.resolve(fileName).normalize();
+        if (target.equals(basePath) || !target.startsWith(basePath)) {
+            throw new IllegalArgumentException("Invalid report path outside base directory: " + fileName);
+        }
+        try {
+            Files.createDirectories(target.getParent());
+        } catch (IOException ex) {
+            throw new UncheckedIOException("Failed to create report directory for " + target, ex);
+        }
         saveReport(target.toString());
         return target;
     }
 
     public long countReportLines(String filePath) {
-        try {
-            return Files.lines(Path.of(filePath)).count();
+        try (var lines = Files.lines(Path.of(filePath))) {
+            return lines.count();
         } catch (IOException ex) {
             throw new UncheckedIOException("Failed to count lines in " + filePath, ex);
         }
