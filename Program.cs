@@ -7,7 +7,7 @@ builder.Services.AddControllers();
 
 // Register application services
 builder.Services.AddScoped<IAuthService, AuthService>();
-builder.Services.AddSingleton<IFeedbackService, FeedbackService>();
+builder.Services.AddScoped<IFeedbackService, FeedbackService>();
 
 // Configure CORS
 builder.Services.AddCors(options =>
