@@ -2,6 +2,7 @@ import { Component, ElementRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FeedbackSubmission, FeedbackType } from '../../models/feedback.model';
+import { FeedbackApiService } from '../../services/feedback.service';
 
 @Component({
   selector: 'app-feedback',
@@ -33,6 +34,8 @@ export class FeedbackComponent {
   ];
 
   readonly ratingOptions: number[] = [1, 2, 3, 4, 5];
+
+  constructor(private feedbackApiService: FeedbackApiService) {}
 
   onPreview(): void {
     if (this.previewBox) {
@@ -68,13 +71,23 @@ export class FeedbackComponent {
     this.isSubmitting = true;
     this.statusMessage = '';
 
-    // Simulate async submission
-    setTimeout(() => {
-      this.isSubmitting = false;
-      this.isSuccess = true;
-      this.statusMessage = 'Thank you! Your feedback has been submitted successfully.';
-      this.resetForm();
-    }, 600);
+    this.feedbackApiService.submitFeedback(this.feedback).subscribe({
+      next: (response) => {
+        this.isSubmitting = false;
+        this.isSuccess = response.success;
+        this.statusMessage = response.referenceId
+          ? `${response.message} Reference ID: ${response.referenceId}`
+          : response.message;
+        if (response.success) {
+          this.resetForm();
+        }
+      },
+      error: (err) => {
+        this.isSubmitting = false;
+        this.isSuccess = false;
+        this.statusMessage = err?.error?.message || 'Failed to submit feedback. Please try again.';
+      }
+    });
   }
 
   private resetForm(): void {
