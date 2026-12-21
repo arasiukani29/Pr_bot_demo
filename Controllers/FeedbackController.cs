@@ -2,6 +2,7 @@ namespace DummyLoginApi.Controllers;
 
 using DummyLoginApi.Models;
 using DummyLoginApi.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 [ApiController]
@@ -32,13 +33,10 @@ public class FeedbackController : ControllerBase
             return BadRequest(new { message = "Name, email, and comments are required." });
         }
 
-        if (request.Name.Length > 100 || request.Email.Length > 150 || request.Comments.Length > 2000)
+        if (request.Name.Length > 100 || request.Email.Length > 150 || request.Comments.Length > 2000 || (request.FeedbackType != null && request.FeedbackType.Length > 50))
         {
-            _logger.LogWarning(
-                "Feedback submission failed: Name, email, or comments exceed maximum length for '{Email}'.",
-                request.Email
-            );
-            return BadRequest(new { message = "Name (max 100), email (max 150), or comments (max 2000) exceeds maximum length." });
+            _logger.LogWarning("Feedback submission failed: One or more fields exceed maximum allowed length.");
+            return BadRequest(new { message = "Name (max 100), email (max 150), feedback type (max 50), or comments (max 2000) exceeds maximum length." });
         }
 
         if (request.Rating < 1 || request.Rating > 5)
@@ -60,6 +58,7 @@ public class FeedbackController : ControllerBase
     }
 
     [HttpGet]
+    [Authorize]
     public IActionResult GetFeedback()
     {
         _logger.LogInformation("Retrieving all submitted feedback.");

@@ -4,7 +4,8 @@ using DummyLoginApi.Models;
 
 public class FeedbackService : IFeedbackService
 {
-    private readonly List<FeedbackRecord> _feedbacks = new();
+    private const int MaxFeedbackRecords = 1000;
+    private readonly Queue<FeedbackRecord> _feedbacks = new();
     private readonly object _lock = new();
 
     public FeedbackRecord SubmitFeedback(FeedbackSubmission submission)
@@ -24,7 +25,11 @@ public class FeedbackService : IFeedbackService
 
         lock (_lock)
         {
-            _feedbacks.Add(record);
+            if (_feedbacks.Count >= MaxFeedbackRecords)
+            {
+                _feedbacks.Dequeue();
+            }
+            _feedbacks.Enqueue(record);
         }
 
         return record;
