@@ -10,12 +10,14 @@ public class FeedbackSubmissionDto
 
     [Required]
     [EmailAddress]
+    [RegularExpression(@"^[^@\s]+@[^@\s]+\.[^@\s]+$", ErrorMessage = "Please enter a valid email address.")]
     [StringLength(150)]
     public string Email { get; set; } = string.Empty;
 
     [Required]
     [StringLength(50)]
-    public string FeedbackType { get; set; } = "general";
+    [RegularExpression(@"^(?i)(general|feature|bug)$", ErrorMessage = "FeedbackType must be one of: general, feature, bug.")]
+    public string FeedbackType { get; set; } = string.Empty;
 
     [Range(1, 5)]
     public int Rating { get; set; }

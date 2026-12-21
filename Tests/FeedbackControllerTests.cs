@@ -2,28 +2,46 @@ namespace DummyLoginApi.Tests;
 
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
 using DummyLoginApi.Models;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
-public class FeedbackControllerTests : IClassFixture<WebApplicationFactory<Program>>
+public class FeedbackControllerTests : IDisposable
 {
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
+    private readonly WebApplicationFactory<Program> _factory;
     private readonly HttpClient _client;
 
-    public FeedbackControllerTests(WebApplicationFactory<Program> factory)
+    public FeedbackControllerTests()
     {
-        _client = factory.CreateClient();
+        _factory = new WebApplicationFactory<Program>();
+        _client = _factory.CreateClient();
+    }
+
+    public void Dispose()
+    {
+        _client.Dispose();
+        _factory.Dispose();
     }
 
     [Fact]
-    public async Task GetFeedback_ReturnsPagedResultSuccessfully()
+    public async Task GetFeedback_ReturnsPagedResultWithoutEmailPii()
     {
         var response = await _client.GetAsync("/api/feedback");
         response.EnsureSuccessStatusCode();
 
-        var pagedResult = await response.Content.ReadFromJsonAsync<PagedResult<FeedbackResponseDto>>();
+        var rawJson = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("\"email\"", rawJson, StringComparison.OrdinalIgnoreCase);
+
+        var pagedResult = JsonSerializer.Deserialize<PagedResult<FeedbackResponseDto>>(rawJson, JsonOptions);
         Assert.NotNull(pagedResult);
-        Assert.True(pagedResult.TotalCount >= 3);
+        Assert.Equal(3, pagedResult.TotalCount);
         Assert.NotEmpty(pagedResult.Items);
         Assert.Equal(1, pagedResult.Page);
         Assert.Equal(10, pagedResult.PageSize);
@@ -90,5 +108,81 @@ public class FeedbackControllerTests : IClassFixture<WebApplicationFactory<Progr
         Assert.NotNull(pagedResult);
         Assert.Empty(pagedResult.Items);
         Assert.Equal(int.MaxValue, pagedResult.Page);
+    }
+
+    [Fact]
+    public async Task GetFeedback_FeedbackTypeExceedsMaxLength_ReturnsBadRequest()
+    {
+        var tooLong = new string('a', 51);
+        var response = await _client.GetAsync($"/api/feedback?feedbackType={tooLong}");
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task SubmitFeedback_NullBody_ReturnsBadRequest()
+    {
+        var content = new StringContent("null", Encoding.UTF8, "application/json");
+        var response = await _client.PostAsync("/api/feedback", content);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("", "test@example.com", "general", 4, "Valid comment.")]
+    [InlineData("   ", "test@example.com", "general", 4, "Valid comment.")]
+    [InlineData("Test User", "a@b", "general", 4, "Valid comment.")]
+    [InlineData("Test User", "test@example.com", "invalid-type", 4, "Valid comment.")]
+    [InlineData("Test User", "test@example.com", "", 4, "Valid comment.")]
+    [InlineData("Test User", "test@example.com", "general", 0, "Valid comment.")]
+    [InlineData("Test User", "test@example.com", "general", 6, "Valid comment.")]
+    [InlineData("Test User", "test@example.com", "general", 4, "   ")]
+    public async Task SubmitFeedback_InvalidPayload_ReturnsBadRequest(
+        string name,
+        string email,
+        string feedbackType,
+        int rating,
+        string comments)
+    {
+        var submission = new FeedbackSubmissionDto
+        {
+            Name = name,
+            Email = email,
+            FeedbackType = feedbackType,
+            Rating = rating,
+            Comments = comments
+        };
+
+        var response = await _client.PostAsJsonAsync("/api/feedback", submission);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task SubmitFeedback_OmittedRatingAndFeedbackType_ReturnsBadRequest()
+    {
+        var json = """{"name":"Test User","email":"test@example.com","comments":"Missing rating and type."}""";
+        var content = new StringContent(json, Encoding.UTF8, "application/json");
+        var response = await _client.PostAsync("/api/feedback", content);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task SubmitFeedback_ExceedingRateLimit_ReturnsTooManyRequests()
+    {
+        var submission = new FeedbackSubmissionDto
+        {
+            Name = "Rate Limit User",
+            Email = "ratelimit@example.com",
+            FeedbackType = "general",
+            Rating = 4,
+            Comments = "Rate limit test submission."
+        };
+
+        for (var i = 0; i < 30; i++)
+        {
+            var okResponse = await _client.PostAsJsonAsync("/api/feedback", submission);
+            Assert.Equal(HttpStatusCode.Created, okResponse.StatusCode);
+        }
+
+        var throttledResponse = await _client.PostAsJsonAsync("/api/feedback", submission);
+        Assert.Equal(HttpStatusCode.TooManyRequests, throttledResponse.StatusCode);
     }
 }

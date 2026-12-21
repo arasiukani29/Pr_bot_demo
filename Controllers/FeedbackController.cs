@@ -31,20 +31,8 @@ public class FeedbackController : ControllerBase
 
     [HttpPost]
     [EnableRateLimiting("feedback-submit")]
-    public ActionResult<FeedbackItem> SubmitFeedback([FromBody] FeedbackSubmissionDto? submission)
+    public ActionResult<FeedbackItem> SubmitFeedback([FromBody] FeedbackSubmissionDto submission)
     {
-        if (submission is null)
-        {
-            _logger.LogWarning("Feedback submission failed: Request body is null.");
-            return BadRequest(new { message = "Request body cannot be null." });
-        }
-
-        if (!ModelState.IsValid)
-        {
-            _logger.LogWarning("Feedback submission failed: Invalid model state.");
-            return BadRequest(ModelState);
-        }
-
         _logger.LogInformation("Processing feedback submission with rating {Rating}.", submission.Rating);
         var created = _feedbackService.AddFeedback(submission);
         return StatusCode(StatusCodes.Status201Created, created);
