@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text.Encodings.Web;
 using DummyLoginApi.Models;
 using DummyLoginApi.Services;
@@ -13,7 +14,7 @@ builder.Services.AddControllers();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddSingleton<IFeedbackService, FeedbackService>();
 builder.Services.AddAuthentication("Bearer")
-    .AddScheme<AuthenticationSchemeOptions, RejectUnauthenticatedBearerHandler>("Bearer", null);
+    .AddScheme<AuthenticationSchemeOptions, BearerTokenAuthenticationHandler>("Bearer", null);
 
 // Configure CORS
 builder.Services.AddCors(options =>
@@ -37,12 +38,31 @@ app.MapControllers();
 
 app.Run();
 
-internal sealed class RejectUnauthenticatedBearerHandler(
+internal sealed class BearerTokenAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
-    UrlEncoder encoder)
+    UrlEncoder encoder,
+    IAuthService authService)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
-        => Task.FromResult(AuthenticateResult.NoResult());
+    {
+        var header = Request.Headers.Authorization.ToString();
+        if (string.IsNullOrWhiteSpace(header) ||
+            !header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            return Task.FromResult(AuthenticateResult.NoResult());
+        }
+
+        var token = header["Bearer ".Length..].Trim();
+        if (!authService.TryValidateToken(token, out var username) || string.IsNullOrWhiteSpace(username))
+        {
+            return Task.FromResult(AuthenticateResult.Fail("Invalid or expired bearer token."));
+        }
+
+        var claims = new[] { new Claim(ClaimTypes.Name, username) };
+        var identity = new ClaimsIdentity(claims, Scheme.Name);
+        var principal = new ClaimsPrincipal(identity);
+        return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name)));
+    }
 }
