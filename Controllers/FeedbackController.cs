@@ -18,10 +18,11 @@ public class FeedbackController : ControllerBase
     }
 
     [HttpGet]
-    public ActionResult<PagedResult<FeedbackItem>> GetFeedback([FromQuery] FeedbackQueryParameters parameters)
+    public ActionResult<PagedResult<FeedbackResponseDto>> GetFeedback([FromQuery] FeedbackQueryParameters parameters)
     {
+        var sanitizedType = parameters.FeedbackType?.Replace("\r", string.Empty).Replace("\n", string.Empty);
         _logger.LogInformation("Retrieving feedback with Page: {Page}, PageSize: {PageSize}, Type: {Type}, Rating: {Rating}",
-            parameters.Page, parameters.PageSize, parameters.FeedbackType, parameters.Rating);
+            parameters.Page, parameters.PageSize, sanitizedType, parameters.Rating);
 
         var result = _feedbackService.GetFeedback(parameters);
         return Ok(result);
@@ -42,8 +43,8 @@ public class FeedbackController : ControllerBase
             return BadRequest(ModelState);
         }
 
-        _logger.LogInformation("Processing feedback submission from '{Email}'.", submission.Email);
+        _logger.LogInformation("Processing feedback submission with rating {Rating}.", submission.Rating);
         var created = _feedbackService.AddFeedback(submission);
-        return CreatedAtAction(nameof(GetFeedback), new { id = created.Id }, created);
+        return StatusCode(StatusCodes.Status201Created, created);
     }
 }

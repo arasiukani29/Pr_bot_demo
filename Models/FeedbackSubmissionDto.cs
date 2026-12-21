@@ -14,6 +14,7 @@ public class FeedbackSubmissionDto
     public string Email { get; set; } = string.Empty;
 
     [Required]
+    [StringLength(50)]
     public string FeedbackType { get; set; } = "general";
 
     [Range(1, 5)]

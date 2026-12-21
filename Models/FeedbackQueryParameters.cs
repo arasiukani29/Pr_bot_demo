@@ -1,5 +1,7 @@
 namespace DummyLoginApi.Models;
 
+using System.ComponentModel.DataAnnotations;
+
 public class FeedbackQueryParameters
 {
     private int _page = 1;
@@ -17,9 +19,8 @@ public class FeedbackQueryParameters
         set => _pageSize = value < 1 ? 1 : (value > 100 ? 100 : value);
     }
 
-    public string? FeedbackType { get; set;
-    }
+    [StringLength(50)]
+    public string? FeedbackType { get; set; }
 
-    public int? Rating { get; set;
-    }
+    public int? Rating { get; set; }
 }

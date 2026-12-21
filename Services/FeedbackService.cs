@@ -1,16 +1,17 @@
 namespace DummyLoginApi.Services;
 
-using System.Collections.Concurrent;
 using DummyLoginApi.Models;
 
 public class FeedbackService : IFeedbackService
 {
-    private readonly ConcurrentBag<FeedbackItem> _feedbackStore = new();
+    private const int MaxStoredItems = 1000;
+    private readonly object _storeLock = new();
+    private readonly Queue<FeedbackItem> _feedbackStore = new();
 
     public FeedbackService()
     {
         // Seed initial mock data for testing and inspection
-        _feedbackStore.Add(new FeedbackItem
+        _feedbackStore.Enqueue(new FeedbackItem
         {
             Name = "Alice Smith",
             Email = "alice@example.com",
@@ -19,7 +20,7 @@ public class FeedbackService : IFeedbackService
             Comments = "Great overall application experience!",
             CreatedAt = DateTime.UtcNow.AddDays(-2)
         });
-        _feedbackStore.Add(new FeedbackItem
+        _feedbackStore.Enqueue(new FeedbackItem
         {
             Name = "Bob Jones",
             Email = "bob@example.com",
@@ -28,7 +29,7 @@ public class FeedbackService : IFeedbackService
             Comments = "Would love to see dark mode added.",
             CreatedAt = DateTime.UtcNow.AddDays(-1)
         });
-        _feedbackStore.Add(new FeedbackItem
+        _feedbackStore.Enqueue(new FeedbackItem
         {
             Name = "Charlie Brown",
             Email = "charlie@example.com",
@@ -45,27 +46,43 @@ public class FeedbackService : IFeedbackService
 
         var item = new FeedbackItem
         {
-            Name = submission.Name,
-            Email = submission.Email,
-            FeedbackType = submission.FeedbackType,
+            Name = submission.Name.Trim(),
+            Email = submission.Email.Trim(),
+            FeedbackType = submission.FeedbackType.Trim(),
             Rating = submission.Rating,
-            Comments = submission.Comments,
+            Comments = submission.Comments.Trim(),
             CreatedAt = DateTime.UtcNow
         };
 
-        _feedbackStore.Add(item);
+        lock (_storeLock)
+        {
+            while (_feedbackStore.Count >= MaxStoredItems)
+            {
+                _feedbackStore.Dequeue();
+            }
+
+            _feedbackStore.Enqueue(item);
+        }
+
         return item;
     }
 
-    public PagedResult<FeedbackItem> GetFeedback(FeedbackQueryParameters parameters)
+    public PagedResult<FeedbackResponseDto> GetFeedback(FeedbackQueryParameters parameters)
     {
         ArgumentNullException.ThrowIfNull(parameters);
 
-        IEnumerable<FeedbackItem> query = _feedbackStore;
+        List<FeedbackItem> snapshot;
+        lock (_storeLock)
+        {
+            snapshot = _feedbackStore.ToList();
+        }
+
+        IEnumerable<FeedbackItem> query = snapshot;
 
         if (!string.IsNullOrWhiteSpace(parameters.FeedbackType))
         {
-            query = query.Where(f => string.Equals(f.FeedbackType, parameters.FeedbackType.Trim(), StringComparison.OrdinalIgnoreCase));
+            var feedbackType = parameters.FeedbackType.Trim();
+            query = query.Where(f => string.Equals(f.FeedbackType, feedbackType, StringComparison.OrdinalIgnoreCase));
         }
 
         if (parameters.Rating.HasValue)
@@ -73,15 +90,30 @@ public class FeedbackService : IFeedbackService
             query = query.Where(f => f.Rating == parameters.Rating.Value);
         }
 
-        var list = query.OrderByDescending(f => f.CreatedAt).ToList();
+        var list = query
+            .OrderByDescending(f => f.CreatedAt)
+            .ThenBy(f => f.Id)
+            .ToList();
         var totalCount = list.Count;
 
-        var pagedItems = list
-            .Skip((parameters.Page - 1) * parameters.PageSize)
-            .Take(parameters.PageSize)
-            .ToList();
+        var offset = (long)(parameters.Page - 1) * parameters.PageSize;
+        var pagedItems = offset >= totalCount
+            ? new List<FeedbackResponseDto>()
+            : list
+                .Skip((int)offset)
+                .Take(parameters.PageSize)
+                .Select(f => new FeedbackResponseDto
+                {
+                    Id = f.Id,
+                    Name = f.Name,
+                    FeedbackType = f.FeedbackType,
+                    Rating = f.Rating,
+                    Comments = f.Comments,
+                    CreatedAt = f.CreatedAt
+                })
+                .ToList();
 
-        return new PagedResult<FeedbackItem>
+        return new PagedResult<FeedbackResponseDto>
         {
             Items = pagedItems,
             TotalCount = totalCount,
