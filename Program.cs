@@ -21,10 +21,12 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     {
         foreach (var proxy in knownProxies)
         {
-            if (IPAddress.TryParse(proxy, out var ip))
+            if (!IPAddress.TryParse(proxy, out var ip))
             {
-                options.KnownProxies.Add(ip);
+                throw new InvalidOperationException($"Invalid IP address '{proxy}' configured in ForwardedHeaders:KnownProxies.");
             }
+
+            options.KnownProxies.Add(ip);
         }
     }
 });

@@ -22,5 +22,6 @@ public class FeedbackQueryParameters
     [StringLength(50)]
     public string? FeedbackType { get; set; }
 
+    [Range(1, 5)]
     public int? Rating { get; set; }
 }

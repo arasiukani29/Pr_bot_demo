@@ -33,7 +33,7 @@ public class FeedbackControllerTests : IDisposable
     [Fact]
     public async Task GetFeedback_ReturnsPagedResultWithoutEmailPii()
     {
-        var response = await _client.GetAsync("/api/feedback");
+        using var response = await _client.GetAsync("/api/feedback");
         response.EnsureSuccessStatusCode();
 
         var rawJson = await response.Content.ReadAsStringAsync();
@@ -50,7 +50,7 @@ public class FeedbackControllerTests : IDisposable
     [Fact]
     public async Task GetFeedback_FilteredByType_ReturnsMatchingRecords()
     {
-        var response = await _client.GetAsync("/api/feedback?feedbackType=bug&pageSize=5");
+        using var response = await _client.GetAsync("/api/feedback?feedbackType=bug&pageSize=5");
         response.EnsureSuccessStatusCode();
 
         var pagedResult = await response.Content.ReadFromJsonAsync<PagedResult<FeedbackResponseDto>>();
@@ -62,7 +62,7 @@ public class FeedbackControllerTests : IDisposable
     [Fact]
     public async Task GetFeedback_FilteredByRating_ReturnsMatchingRecords()
     {
-        var response = await _client.GetAsync("/api/feedback?rating=5");
+        using var response = await _client.GetAsync("/api/feedback?rating=5");
         response.EnsureSuccessStatusCode();
 
         var pagedResult = await response.Content.ReadFromJsonAsync<PagedResult<FeedbackResponseDto>>();
@@ -83,7 +83,7 @@ public class FeedbackControllerTests : IDisposable
             Comments = "Integration test submission."
         };
 
-        var response = await _client.PostAsJsonAsync("/api/feedback", submission);
+        using var response = await _client.PostAsJsonAsync("/api/feedback", submission);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
         var createdItem = await response.Content.ReadFromJsonAsync<FeedbackItem>();
@@ -91,7 +91,7 @@ public class FeedbackControllerTests : IDisposable
         Assert.Equal("Test User", createdItem.Name);
         Assert.Equal("test@example.com", createdItem.Email);
 
-        var getResponse = await _client.GetAsync("/api/feedback?pageSize=100");
+        using var getResponse = await _client.GetAsync("/api/feedback?pageSize=100");
         getResponse.EnsureSuccessStatusCode();
         var pagedResult = await getResponse.Content.ReadFromJsonAsync<PagedResult<FeedbackResponseDto>>();
         Assert.NotNull(pagedResult);
@@ -101,7 +101,7 @@ public class FeedbackControllerTests : IDisposable
     [Fact]
     public async Task GetFeedback_LargePageNumber_ReturnsEmptyPageInsteadOfOverflow()
     {
-        var response = await _client.GetAsync($"/api/feedback?page={int.MaxValue}&pageSize=100");
+        using var response = await _client.GetAsync($"/api/feedback?page={int.MaxValue}&pageSize=100");
         response.EnsureSuccessStatusCode();
 
         var pagedResult = await response.Content.ReadFromJsonAsync<PagedResult<FeedbackResponseDto>>();
@@ -114,15 +114,15 @@ public class FeedbackControllerTests : IDisposable
     public async Task GetFeedback_FeedbackTypeExceedsMaxLength_ReturnsBadRequest()
     {
         var tooLong = new string('a', 51);
-        var response = await _client.GetAsync($"/api/feedback?feedbackType={tooLong}");
+        using var response = await _client.GetAsync($"/api/feedback?feedbackType={tooLong}");
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]
     public async Task SubmitFeedback_NullBody_ReturnsBadRequest()
     {
-        var content = new StringContent("null", Encoding.UTF8, "application/json");
-        var response = await _client.PostAsync("/api/feedback", content);
+        using var content = new StringContent("null", Encoding.UTF8, "application/json");
+        using var response = await _client.PostAsync("/api/feedback", content);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
@@ -151,7 +151,7 @@ public class FeedbackControllerTests : IDisposable
             Comments = comments
         };
 
-        var response = await _client.PostAsJsonAsync("/api/feedback", submission);
+        using var response = await _client.PostAsJsonAsync("/api/feedback", submission);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
@@ -159,8 +159,8 @@ public class FeedbackControllerTests : IDisposable
     public async Task SubmitFeedback_OmittedRatingAndFeedbackType_ReturnsBadRequest()
     {
         var json = """{"name":"Test User","email":"test@example.com","comments":"Missing rating and type."}""";
-        var content = new StringContent(json, Encoding.UTF8, "application/json");
-        var response = await _client.PostAsync("/api/feedback", content);
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+        using var response = await _client.PostAsync("/api/feedback", content);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 

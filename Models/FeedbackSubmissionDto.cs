@@ -10,7 +10,7 @@ public class FeedbackSubmissionDto
 
     [Required]
     [EmailAddress]
-    [RegularExpression(@"^[^@\s]+@[^@\s]+\.[^@\s]+$", ErrorMessage = "Please enter a valid email address.")]
+    [RegularExpression(@"^[^@\s]+@(?:[^@\s.]+\.)+[^@\s.]+$", ErrorMessage = "Please enter a valid email address.", MatchTimeoutInMilliseconds = 200)]
     [StringLength(150)]
     public string Email { get; set; } = string.Empty;
 
