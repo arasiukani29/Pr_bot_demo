@@ -1,6 +1,7 @@
 namespace DummyLoginApi.Controllers;
 
 using DummyLoginApi.Models;
+using DummyLoginApi.Services;
 using Microsoft.AspNetCore.Mvc;
 
 [ApiController]
@@ -46,7 +47,7 @@ public class FeedbackController : ControllerBase
             return BadRequest(new { message = "Rating must be between 1 and 5." });
         }
 
-        _logger.LogInformation("Processing feedback submission from '{Email}'.", request.Email);
+        _logger.LogInformation("Processing feedback submission.");
         var record = _feedbackService.SubmitFeedback(request);
 
         _logger.LogInformation("Feedback successfully saved with referenceId '{ReferenceId}'.", record.ReferenceId);

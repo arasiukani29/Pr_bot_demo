@@ -1,4 +1,6 @@
-namespace DummyLoginApi.Models;
+namespace DummyLoginApi.Services;
+
+using DummyLoginApi.Models;
 
 public interface IFeedbackService
 {
