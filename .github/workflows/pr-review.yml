@@ -18,7 +18,7 @@ permissions:
 jobs:
   pr-bot:
     env:
-      ISSUE_BASE_BRANCH: 'feature/java-demo'
+      ISSUE_BASE_BRANCH: 'feature/todo-dashboard'
     if: >
       !contains(github.event.pull_request.body || github.event.issue.body || '', '@pr-bot ignore') &&
       (
