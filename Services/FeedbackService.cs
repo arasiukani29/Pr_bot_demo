@@ -43,6 +43,12 @@ public class FeedbackService : IFeedbackService
     public FeedbackItem AddFeedback(FeedbackSubmissionDto submission)
     {
         ArgumentNullException.ThrowIfNull(submission);
+        ArgumentException.ThrowIfNullOrWhiteSpace(submission.Name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(submission.Email);
+        ArgumentException.ThrowIfNullOrWhiteSpace(submission.FeedbackType);
+        ArgumentException.ThrowIfNullOrWhiteSpace(submission.Comments);
+        ArgumentOutOfRangeException.ThrowIfLessThan(submission.Rating, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(submission.Rating, 5);
 
         var item = new FeedbackItem
         {
@@ -50,12 +56,12 @@ public class FeedbackService : IFeedbackService
             Email = submission.Email.Trim(),
             FeedbackType = submission.FeedbackType.Trim(),
             Rating = submission.Rating,
-            Comments = submission.Comments.Trim(),
-            CreatedAt = DateTime.UtcNow
+            Comments = submission.Comments.Trim()
         };
 
         lock (_storeLock)
         {
+            item.CreatedAt = DateTime.UtcNow;
             while (_feedbackStore.Count >= MaxStoredItems)
             {
                 _feedbackStore.Dequeue();
@@ -64,7 +70,16 @@ public class FeedbackService : IFeedbackService
             _feedbackStore.Enqueue(item);
         }
 
-        return item;
+        return new FeedbackItem
+        {
+            Id = item.Id,
+            Name = item.Name,
+            Email = item.Email,
+            FeedbackType = item.FeedbackType,
+            Rating = item.Rating,
+            Comments = item.Comments,
+            CreatedAt = item.CreatedAt
+        };
     }
 
     public PagedResult<FeedbackResponseDto> GetFeedback(FeedbackQueryParameters parameters)

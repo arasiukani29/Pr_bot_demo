@@ -3,6 +3,7 @@ namespace DummyLoginApi.Controllers;
 using DummyLoginApi.Models;
 using DummyLoginApi.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 [ApiController]
 [Route("api/[controller]")]
@@ -29,6 +30,7 @@ public class FeedbackController : ControllerBase
     }
 
     [HttpPost]
+    [EnableRateLimiting("feedback-submit")]
     public ActionResult<FeedbackItem> SubmitFeedback([FromBody] FeedbackSubmissionDto? submission)
     {
         if (submission is null)

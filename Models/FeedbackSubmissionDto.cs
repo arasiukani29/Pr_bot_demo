@@ -18,7 +18,7 @@ public class FeedbackSubmissionDto
     public string FeedbackType { get; set; } = "general";
 
     [Range(1, 5)]
-    public int Rating { get; set; } = 5;
+    public int Rating { get; set; }
 
     [Required]
     [StringLength(500)]

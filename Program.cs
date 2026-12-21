@@ -1,4 +1,6 @@
+using System.Threading.RateLimiting;
 using DummyLoginApi.Services;
+using Microsoft.AspNetCore.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -8,6 +10,19 @@ builder.Services.AddControllers();
 // Register application services
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddSingleton<IFeedbackService, FeedbackService>();
+
+// Configure rate limiting for public feedback submissions
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddFixedWindowLimiter("feedback-submit", limiterOptions =>
+    {
+        limiterOptions.PermitLimit = 30;
+        limiterOptions.Window = TimeSpan.FromMinutes(1);
+        limiterOptions.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+        limiterOptions.QueueLimit = 0;
+    });
+});
 
 // Configure CORS
 builder.Services.AddCors(options =>
@@ -23,6 +38,8 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 
 app.UseCors("AllowAll");
+
+app.UseRateLimiter();
 
 app.UseAuthorization();
 
