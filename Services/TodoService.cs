@@ -59,7 +59,7 @@ public class TodoService : ITodoService
 
             var item = new TodoItem
             {
-                Owner = owner,
+                Owner = owner, 
                 Title = request.Title.Trim(),
                 Description = request.Description?.Trim()
             };
