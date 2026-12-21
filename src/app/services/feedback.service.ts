@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { FeedbackSubmission, FeedbackResponse } from '../models/feedback.model';
+import { FeedbackSubmission, FeedbackResponse, FeedbackRecord } from '../models/feedback.model';
 
 @Injectable({
   providedIn: 'root'
@@ -15,7 +15,7 @@ export class FeedbackApiService {
     return this.http.post<FeedbackResponse>(this.apiUrl, submission);
   }
 
-  getFeedback(): Observable<FeedbackSubmission[]> {
-    return this.http.get<FeedbackSubmission[]>(this.apiUrl);
+  getFeedback(): Observable<FeedbackRecord[]> {
+    return this.http.get<FeedbackRecord[]>(this.apiUrl);
   }
 }
