@@ -32,13 +32,13 @@ public class FeedbackController : ControllerBase
             return BadRequest(new { message = "Name, email, and comments are required." });
         }
 
-        if (request.Name.Length > 100 || request.Email.Length > 150)
+        if (request.Name.Length > 100 || request.Email.Length > 150 || request.Comments.Length > 2000)
         {
             _logger.LogWarning(
-                "Feedback submission failed: Name or email exceeds maximum length for '{Email}'.",
+                "Feedback submission failed: Name, email, or comments exceed maximum length for '{Email}'.",
                 request.Email
             );
-            return BadRequest(new { message = "Name (max 100) or email (max 150) exceeds maximum length." });
+            return BadRequest(new { message = "Name (max 100), email (max 150), or comments (max 2000) exceeds maximum length." });
         }
 
         if (request.Rating < 1 || request.Rating > 5)
