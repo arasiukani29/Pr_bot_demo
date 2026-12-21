@@ -7,6 +7,7 @@ public class FeedbackService : IFeedbackService
     private const int MaxStoredItems = 1000;
     private readonly object _storeLock = new();
     private readonly Queue<FeedbackItem> _feedbackStore = new();
+    private DateTime _lastCreatedAt = DateTime.MinValue;
 
     public FeedbackService()
     {
@@ -54,14 +55,16 @@ public class FeedbackService : IFeedbackService
         {
             Name = submission.Name.Trim(),
             Email = submission.Email.Trim(),
-            FeedbackType = submission.FeedbackType.Trim(),
+            FeedbackType = submission.FeedbackType.Trim().ToLowerInvariant(),
             Rating = submission.Rating,
             Comments = submission.Comments.Trim()
         };
 
         lock (_storeLock)
         {
-            item.CreatedAt = DateTime.UtcNow;
+            var now = DateTime.UtcNow;
+            item.CreatedAt = now <= _lastCreatedAt ? _lastCreatedAt.AddTicks(1) : now;
+            _lastCreatedAt = item.CreatedAt;
             while (_feedbackStore.Count >= MaxStoredItems)
             {
                 _feedbackStore.Dequeue();

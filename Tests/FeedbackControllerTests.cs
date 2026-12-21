@@ -178,11 +178,11 @@ public class FeedbackControllerTests : IDisposable
 
         for (var i = 0; i < 30; i++)
         {
-            var okResponse = await _client.PostAsJsonAsync("/api/feedback", submission);
+            using var okResponse = await _client.PostAsJsonAsync("/api/feedback", submission);
             Assert.Equal(HttpStatusCode.Created, okResponse.StatusCode);
         }
 
-        var throttledResponse = await _client.PostAsJsonAsync("/api/feedback", submission);
+        using var throttledResponse = await _client.PostAsJsonAsync("/api/feedback", submission);
         Assert.Equal(HttpStatusCode.TooManyRequests, throttledResponse.StatusCode);
     }
 }
