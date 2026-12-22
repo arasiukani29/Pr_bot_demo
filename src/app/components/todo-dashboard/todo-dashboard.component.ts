@@ -28,7 +28,7 @@ export class TodoDashboardComponent implements OnInit, OnDestroy {
   constructor(public dashboardService: TodoDashboardService) {}
 
   get errorMessage(): string {
-    return this.searchErrorMessage || this.summaryErrorMessage;
+    return [this.summaryErrorMessage, this.searchErrorMessage].filter(Boolean).join(' ');
   }
 
   ngOnInit(): void {

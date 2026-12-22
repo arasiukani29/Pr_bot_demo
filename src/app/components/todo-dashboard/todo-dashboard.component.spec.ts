@@ -86,6 +86,7 @@ describe('TodoDashboardComponent', () => {
 
     expect(component.searchErrorMessage).toBe('Failed to search todos. Please try again.');
     expect(component.summaryErrorMessage).toBe('Unable to load todo summary. Retrying...');
+    expect(component.errorMessage).toBe('Unable to load todo summary. Retrying... Failed to search todos. Please try again.');
 
     const mockItems: TodoItemDto[] = [{ id: '1', title: 'Test Todo', isCompleted: false }];
     dashboardServiceSpy.searchTodos.and.returnValue(of(mockItems));
