@@ -151,27 +151,20 @@ public class AuthService : IAuthService
 
     private static bool SecureStringEquals(string a, string b)
     {
-        var spanA = a.AsSpan();
-        var spanB = b.AsSpan();
+        Span<byte> hashA = stackalloc byte[SHA256.HashSizeInBytes];
+        Span<byte> hashB = stackalloc byte[SHA256.HashSizeInBytes];
 
-        // Fast length check
-        if (spanA.Length != spanB.Length)
-        {
-            return false;
-        }
-
-        byte[] bytesA = ArrayPool<byte>.Shared.Rent(Encoding.UTF8.GetByteCount(spanA));
-        byte[] bytesB = ArrayPool<byte>.Shared.Rent(Encoding.UTF8.GetByteCount(spanB));
+        byte[] bytesA = ArrayPool<byte>.Shared.Rent(Encoding.UTF8.GetByteCount(a));
+        byte[] bytesB = ArrayPool<byte>.Shared.Rent(Encoding.UTF8.GetByteCount(b));
         try
         {
-            int lenA = Encoding.UTF8.GetBytes(spanA, bytesA);
-            int lenB = Encoding.UTF8.GetBytes(spanB, bytesB);
-            if (lenA != lenB)
-            {
-                return false;
-            }
+            int lenA = Encoding.UTF8.GetBytes(a, bytesA);
+            int lenB = Encoding.UTF8.GetBytes(b, bytesB);
 
-            return CryptographicOperations.FixedTimeEquals(bytesA.AsSpan(0, lenA), bytesB.AsSpan(0, lenB));
+            SHA256.HashData(bytesA.AsSpan(0, lenA), hashA);
+            SHA256.HashData(bytesB.AsSpan(0, lenB), hashB);
+
+            return CryptographicOperations.FixedTimeEquals(hashA, hashB);
         }
         finally
         {

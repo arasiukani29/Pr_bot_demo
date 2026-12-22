@@ -78,15 +78,14 @@ public class TodoService : ITodoService
             return false;
         }
 
-        const int maxAttempts = 3;
-        for (var attempt = 0; attempt < maxAttempts && bucket.Items.TryGetValue(id, out var existing); attempt++)
+        while (bucket.Items.TryGetValue(id, out var existing))
         {
             if (existing.IsCompleted)
             {
                 return true;
             }
 
-            var updated = existing with { IsCompleted = !existing.IsCompleted };
+            var updated = existing with { IsCompleted = true };
             if (bucket.Items.TryUpdate(id, updated, existing))
             {
                 return true;

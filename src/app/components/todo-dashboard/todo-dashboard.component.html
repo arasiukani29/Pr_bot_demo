@@ -1,6 +1,10 @@
 <div class="todo-dashboard">
   <h2>Todo Dashboard</h2>
 
+  <div *ngIf="errorMessage" class="error-message" role="alert">
+    {{ errorMessage }}
+  </div>
+
   <div *ngIf="summary" class="summary-card">
     <p>Total: {{ summary.total }}</p>
     <p>Completed: {{ summary.completed }}</p>
