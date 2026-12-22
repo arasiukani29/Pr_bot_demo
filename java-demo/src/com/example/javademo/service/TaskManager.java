@@ -83,6 +83,9 @@ public class TaskManager {
     }
 
     public List<Task> searchByKeyword(String keyword) {
+        if (keyword == null) {
+            return List.of();
+        }
         String normalized = keyword.toLowerCase(Locale.ROOT);
         return tasks.values().stream()
                 .filter(task -> task.title().toLowerCase(Locale.ROOT).contains(normalized))
