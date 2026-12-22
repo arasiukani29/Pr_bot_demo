@@ -18,7 +18,7 @@ permissions:
 jobs:
   pr-bot:
     env:
-      ISSUE_BASE_BRANCH: 'feature/todo-dashboard'
+      ISSUE_BASE_BRANCH: 'feature/java-demo'
     if: >
       !contains(github.event.pull_request.body || github.event.issue.body || '', '@pr-bot ignore') &&
       (
@@ -78,3 +78,4 @@ jobs:
           github-token: ${{ secrets.PR_BOT_PAT || secrets.GITHUB_TOKEN }}
           gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
           base-branch: ${{ env.ISSUE_BASE_BRANCH }}
+          build-command: 'javac -d out $(find java-demo/src -name "*.java")'
