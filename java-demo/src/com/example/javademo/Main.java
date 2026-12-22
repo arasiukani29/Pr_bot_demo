@@ -57,7 +57,11 @@ public class Main {
         manager.saveReport("tasks-report.txt");
 
         System.out.println("  Report lines: " + manager.countReportLines("tasks-report.txt"));
-        manager.exportReportToDir("reports", "../tasks-report.txt");
+        try {
+            manager.exportReportToDir("reports", "../tasks-report.txt");
+        } catch (IllegalArgumentException ex) {
+            System.out.println("  Handled expected error: " + ex.getMessage());
+        }
         System.out.println("  Keyword search: " + manager.searchByKeyword(null).size());
         System.out.println("  Removed completed: " + manager.removeCompletedTasks());
     }
