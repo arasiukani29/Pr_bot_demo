@@ -64,12 +64,15 @@ public class TodoControllerTests
         Assert.IsType<BadRequestObjectResult>(result);
     }
 
-    [Fact]
-    public void Delete_UnauthenticatedUser_ReturnsUnauthorized()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Delete_UnauthenticatedOrBlankUser_ReturnsUnauthorized(string? username)
     {
         using var cache = new MemoryCache(new MemoryCacheOptions());
         var todoService = new TodoService(cache);
-        var controller = CreateController(todoService, username: null);
+        var controller = CreateController(todoService, username);
 
         var result = controller.Delete(Guid.NewGuid());
 
