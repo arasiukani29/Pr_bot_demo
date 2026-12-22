@@ -50,6 +50,9 @@ public class TaskManager {
     }
 
     public int completionPercentage() {
+        if (tasks.isEmpty()) {
+            return 0;
+        }
         long completed = tasks.values().stream()
                 .filter(Task::completed)
                 .count();
