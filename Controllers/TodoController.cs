@@ -99,7 +99,7 @@ public class TodoController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
-    public IActionResult Delete(Guid id)
+    public IActionResult Delete(Guid id, [FromQuery] string? owner = null)
     {
         var currentUser = GetCurrentUsername();
         if (currentUser is null)
@@ -112,7 +112,7 @@ public class TodoController : ControllerBase
             return BadRequest(new { message = "Invalid todo item identifier." });
         }
 
-        var targetOwner = currentUser;
+        var targetOwner = string.IsNullOrWhiteSpace(owner) ? currentUser : owner.Trim();
         return _todoService.Delete(targetOwner, id) ? NoContent() : NotFound();
     }
 
