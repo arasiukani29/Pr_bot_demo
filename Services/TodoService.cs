@@ -69,6 +69,36 @@ public class TodoService : ITodoService
         }
     }
 
+    public TodoItem? Update(string owner, Guid id, UpdateTodoRequest request)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.Title);
+
+        if (!TryGetBucket(owner, out var bucket))
+        {
+            return null;
+        }
+
+        lock (bucket.CreateLock)
+        {
+            if (!bucket.Items.TryGetValue(id, out var existing) ||
+                !string.Equals(existing.Owner, owner, StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            var updated = existing with
+            {
+                Title = request.Title.Trim(),
+                Description = request.Description?.Trim()
+            };
+
+            bucket.Items[id] = updated;
+            return updated;
+        }
+    }
+
     public bool MarkCompleted(string owner, Guid id)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
