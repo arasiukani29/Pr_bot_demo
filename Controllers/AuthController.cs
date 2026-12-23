@@ -50,4 +50,39 @@ public class AuthController : ControllerBase
         _logger.LogInformation("User '{Username}' authenticated successfully.", request.Username);
         return Ok(result);
     }
+
+    [HttpGet("me")]
+    public IActionResult GetCurrentUser()
+    {
+        var authHeader = Request.Headers["Authorization"].ToString();
+        var token = authHeader["Bearer ".Length..].Trim();
+
+        if (_authService.ValidateToken(token, out var username))
+        {
+            return Ok(new { username });
+        }
+
+        return Unauthorized(new { message = "Invalid or expired token." });
+    }
+
+    [HttpPost("logout")]
+    public IActionResult Logout()
+    {
+        var authHeader = Request.Headers["Authorization"].ToString();
+        if (string.IsNullOrWhiteSpace(authHeader) || !authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            return Unauthorized(new { message = "Missing or invalid authorization header." });
+        }
+
+        var token = authHeader["Bearer ".Length..].Trim();
+        var success = _authService.Logout(token);
+
+        if (success)
+        {
+            _logger.LogInformation("Token successfully logged out.");
+            return Ok(new { message = "Logged out successfully." });
+        }
+
+        return Unauthorized(new { message = "Invalid or already logged-out token." });
+    }
 }

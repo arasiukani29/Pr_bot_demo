@@ -1,6 +1,7 @@
 namespace DummyLoginApi.Services;
 
 using System.Buffers;
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using DummyLoginApi.Models;
@@ -14,6 +15,9 @@ public class AuthService : IAuthService
         ("user", "password123"),
         ("demo", "demo@123")
     }.AsReadOnly();
+
+    // Thread-safe store for active tokens mapping token -> username
+    private static readonly ConcurrentDictionary<string, string> ActiveTokens = new(StringComparer.Ordinal);
 
     public LoginResponseDto Authenticate(LoginRequestDto request)
     {
@@ -43,6 +47,8 @@ public class AuthService : IAuthService
         // Generate cryptographically secure session/bearer token
         var dummyToken = $"dummy-jwt-token-{Guid.NewGuid()}-{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
 
+        ActiveTokens[dummyToken] = matchedUser.Username;
+
         return new LoginResponseDto
         {
             Success = true,
@@ -50,6 +56,28 @@ public class AuthService : IAuthService
             Token = dummyToken,
             Username = matchedUser.Username
         };
+    }
+
+    public bool ValidateToken(string token, out string username)
+    {
+        username = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return false;
+        }
+
+        return ActiveTokens.TryGetValue(token, out username!);
+    }
+
+    public bool Logout(string token)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return false;
+        }
+
+        return ActiveTokens.TryRemove(token, out _);
     }
 
     private static bool SecureStringEquals(string a, string b)
