@@ -17,7 +17,7 @@ public class TodoSummaryController : ControllerBase
     }
 
     [HttpGet]
-    public IActionResult GetSummary()
+    public IActionResult GetSummary([FromQuery] string? owner = null)
     {
         var currentUser = User.Identity?.Name;
         if (string.IsNullOrWhiteSpace(currentUser))
@@ -25,7 +25,7 @@ public class TodoSummaryController : ControllerBase
             return Unauthorized();
         }
 
-        var targetOwner = currentUser;
+        var targetOwner = string.IsNullOrWhiteSpace(owner) ? currentUser : owner;
         var items = _todoService.GetAll(targetOwner);
 
         var total = items.Count;
