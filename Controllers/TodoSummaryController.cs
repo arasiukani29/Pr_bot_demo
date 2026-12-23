@@ -25,15 +25,20 @@ public class TodoSummaryController : ControllerBase
             return Unauthorized();
         }
 
-        var targetOwner = string.IsNullOrWhiteSpace(owner) ? currentUser : owner;
-        var items = _todoService.GetAll(targetOwner);
+        if (!string.IsNullOrWhiteSpace(owner) &&
+            !string.Equals(owner.Trim(), currentUser, StringComparison.Ordinal))
+        {
+            return Forbid();
+        }
+
+        var items = _todoService.GetAll(currentUser);
 
         var total = items.Count;
         var completed = items.Count(x => x.IsCompleted);
 
         return Ok(new
         {
-            owner = targetOwner,
+            owner = currentUser,
             total,
             completed,
             pending = total - completed
