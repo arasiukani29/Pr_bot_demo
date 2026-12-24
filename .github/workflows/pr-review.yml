@@ -22,7 +22,7 @@ concurrency:
 jobs:
   pr-bot:
     env:
-      ISSUE_BASE_BRANCH: 'feature/todo-dashboard'
+      ISSUE_BASE_BRANCH: ''
     if: >
       !contains(github.event.pull_request.body || github.event.issue.body || '', '@pr-bot ignore') &&
       (
@@ -45,10 +45,11 @@ jobs:
     steps:
       - name: Checkout PR Branch
         if: >
-          !contains(github.event.comment.body || '', '@pr-bot review') &&
-          !contains(github.event.comment.body || '', '@pr-bot help') &&
-          (github.event_name == 'pull_request_review_comment' ||
-           (github.event_name == 'issue_comment' && github.event.issue.pull_request != null))
+          github.event_name == 'pull_request' ||
+          (!contains(github.event.comment.body || '', '@pr-bot review') &&
+           !contains(github.event.comment.body || '', '@pr-bot help') &&
+           (github.event_name == 'pull_request_review_comment' ||
+            (github.event_name == 'issue_comment' && github.event.issue.pull_request != null)))
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.ref }}
@@ -72,9 +73,18 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: arasiukani29/PR_Bot
-          ref: feature/issue-to-pr
+          ref: feat/opencode-integration
           token: ${{ secrets.PR_BOT_READ_TOKEN }}
           path: .pr-bot
+
+      - name: Load default OpenCode config & agents (if target repo doesn't have its own)
+        run: |
+          [ -f AGENTS.md ] || cp .pr-bot/AGENTS.md ./AGENTS.md
+          [ -f opencode.json ] || cp .pr-bot/opencode.json ./opencode.json
+          [ -d .opencode ] || cp -r .pr-bot/.opencode ./.opencode
+
+      - name: Install OpenCode CLI
+        run: npm install -g @opencode/cli@latest
 
       - name: Run PR_Bot
         uses: ./.pr-bot
