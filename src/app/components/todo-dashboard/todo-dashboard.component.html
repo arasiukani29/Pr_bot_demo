@@ -1,0 +1,25 @@
+<div class="todo-dashboard">
+  <h2>Todo Dashboard</h2>
+
+  <div *ngIf="errorMessage" class="error-message" role="alert">
+    {{ errorMessage }}
+  </div>
+
+  <div *ngIf="summary" class="summary-card">
+    <p>Total: {{ summary.total }}</p>
+    <p>Completed: {{ summary.completed }}</p>
+    <p>Pending: {{ summary.pending }}</p>
+    <p>Progress: {{ dashboardService.getCompletionPercentage(summary.completed, summary.total) }}%</p>
+  </div>
+
+  <div class="search-bar">
+    <input [(ngModel)]="searchQuery" placeholder="Search todos..." />
+    <button (click)="onSearch()">Search</button>
+  </div>
+
+  <ul class="todo-list">
+    <li *ngFor="let item of items">
+      <span>{{ item.title }}</span>
+    </li>
+  </ul>
+</div>

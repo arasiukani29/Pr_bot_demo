@@ -30,12 +30,15 @@ public class AuthController : ControllerBase
         {
             _logger.LogWarning(
                 "Login attempt failed: Invalid model state for user '{Username}'.",
-                request.Username
+                request!.Username
             );
             return BadRequest(ModelState);
         }
 
-        _logger.LogInformation("Processing login attempt for user '{Username}'.", request.Username);
+_logger.LogInformation(
+            "Processing login attempt for user '{Username}'.",
+            request.Username
+        );
 
         var result = _authService.Authenticate(request);
 

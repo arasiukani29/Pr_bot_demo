@@ -1,4 +1,4 @@
-import { Component, ElementRef, ViewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FeedbackSubmission, FeedbackType } from '../../models/feedback.model';
@@ -10,8 +10,10 @@ import { FeedbackSubmission, FeedbackType } from '../../models/feedback.model';
   templateUrl: './feedback.component.html',
   styleUrls: ['./feedback.component.css']
 })
-export class FeedbackComponent {
+export class FeedbackComponent implements OnDestroy {
   @ViewChild('previewBox') previewBox?: ElementRef;
+
+  private submitTimer?: ReturnType<typeof setTimeout>;
 
   feedback: FeedbackSubmission = {
     name: '',
@@ -69,12 +71,23 @@ export class FeedbackComponent {
     this.statusMessage = '';
 
     // Simulate async submission
-    setTimeout(() => {
+    if (this.submitTimer !== undefined) {
+      clearTimeout(this.submitTimer);
+    }
+    this.submitTimer = setTimeout(() => {
+      this.submitTimer = undefined;
       this.isSubmitting = false;
       this.isSuccess = true;
       this.statusMessage = 'Thank you! Your feedback has been submitted successfully.';
       this.resetForm();
     }, 600);
+  }
+
+  ngOnDestroy(): void {
+    if (this.submitTimer !== undefined) {
+      clearTimeout(this.submitTimer);
+      this.submitTimer = undefined;
+    }
   }
 
   private resetForm(): void {
