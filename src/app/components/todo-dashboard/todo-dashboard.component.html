@@ -1,8 +1,12 @@
 <div class="todo-dashboard">
   <h2>Todo Dashboard</h2>
 
-  <div *ngIf="errorMessage" class="error-message" role="alert">
-    {{ errorMessage }}
+  <div *ngIf="summaryErrorMessage" class="error-message" role="alert">
+    {{ summaryErrorMessage }}
+  </div>
+
+  <div *ngIf="searchErrorMessage" class="error-message" role="alert">
+    {{ searchErrorMessage }}
   </div>
 
   <div *ngIf="summary" class="summary-card">

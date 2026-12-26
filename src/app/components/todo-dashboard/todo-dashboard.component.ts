@@ -18,13 +18,18 @@ export class TodoDashboardComponent implements OnInit, OnDestroy {
   summary: TodoSummary | null = null;
   items: TodoItemDto[] = [];
   searchQuery = '';
-  errorMessage = '';
+  summaryErrorMessage = '';
+  searchErrorMessage = '';
 
   private destroy$ = new Subject<void>();
   private search$ = new Subject<string>();
   private pollFailureCount = 0;
 
   constructor(public dashboardService: TodoDashboardService) {}
+
+  get errorMessage(): string {
+    return [this.summaryErrorMessage, this.searchErrorMessage].filter(Boolean).join(' ');
+  }
 
   ngOnInit(): void {
     this.pollSummary(0);
@@ -38,7 +43,7 @@ export class TodoDashboardComponent implements OnInit, OnDestroy {
           }
           return this.dashboardService.searchTodos(query).pipe(
             catchError(() => {
-              this.errorMessage = 'Failed to search todos. Please try again.';
+              this.searchErrorMessage = 'Failed to search todos. Please try again.';
               return of([] as TodoItemDto[]);
             })
           );
@@ -56,7 +61,7 @@ export class TodoDashboardComponent implements OnInit, OnDestroy {
 
   onSearch(): void {
     const trimmed = this.searchQuery.trim();
-    this.errorMessage = '';
+    this.searchErrorMessage = '';
     this.search$.next(trimmed);
   }
 
@@ -72,7 +77,7 @@ export class TodoDashboardComponent implements OnInit, OnDestroy {
                 this.basePollDelayMs * Math.pow(2, this.pollFailureCount),
                 this.maxPollDelayMs
               );
-              this.errorMessage = 'Unable to load todo summary. Retrying...';
+              this.summaryErrorMessage = 'Unable to load todo summary. Retrying...';
               this.pollSummary(backoff);
               return EMPTY;
             })
@@ -81,7 +86,7 @@ export class TodoDashboardComponent implements OnInit, OnDestroy {
       )
       .subscribe((data) => {
         this.pollFailureCount = 0;
-        this.errorMessage = '';
+        this.summaryErrorMessage = '';
         this.summary = data;
         this.pollSummary(this.basePollDelayMs);
       });
