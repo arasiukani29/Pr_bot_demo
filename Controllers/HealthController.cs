@@ -19,7 +19,7 @@ public class HealthController : ControllerBase
         if (!string.IsNullOrWhiteSpace(host))
         {
             var trimmedHost = host.Trim();
-            if (trimmedHost.Length > MaxHostLength)
+            if (trimmedHost.Length < MaxHostLength)
             {
                 return BadRequest("Host parameter is too long.");
             }
