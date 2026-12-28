@@ -106,7 +106,8 @@ public class TodoService : ITodoService
             var updated = existing with
             {
                 Title = request.Title.Trim(),
-                Description = request.Description?.Trim()
+                Description = request.Description?.Trim(),
+                IsCompleted = false
             };
 
             bucket.Items[id] = updated;
