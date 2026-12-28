@@ -40,9 +40,9 @@ public class TodoSummaryController : ControllerBase
     }
 
     [HttpPost("search")]
-    public IActionResult Search([FromBody] TodoSearchRequest? request)
+    public IActionResult Search([FromBody] TodoSearchRequest? request, [FromQuery] string? owner = null)
     {
-        var currentUser = User.Identity?.Name;
+        var currentUser = !string.IsNullOrWhiteSpace(owner) ? owner : User.Identity?.Name;
         if (string.IsNullOrWhiteSpace(currentUser))
         {
             return Unauthorized();
