@@ -1,6 +1,6 @@
 namespace DummyLoginApi.Controllers;
 
-using System.Diagnostics;
+using System.Net.NetworkInformation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -9,18 +9,29 @@ using Microsoft.AspNetCore.Mvc;
 [Route("api/[controller]")]
 public class HealthController : ControllerBase
 {
+    private const int MaxHostLength = 256;
+    private const int PingTimeoutMs = 2000;
+
     [HttpGet]
-    public IActionResult Get([FromQuery] string? host = null)
+    public async Task<IActionResult> Get([FromQuery] string? host = null)
     {
         string? pingOutput = null;
-        if (!string.IsNullOrEmpty(host))
+        if (!string.IsNullOrWhiteSpace(host))
         {
-            var process = Process.Start(new ProcessStartInfo("cmd.exe", $"/c ping -n 1 {host}")
+            var trimmedHost = host.Trim();
+            if (trimmedHost.Length > MaxHostLength)
             {
-                RedirectStandardOutput = true,
-                UseShellExecute = false
-            });
-            pingOutput = process?.StandardOutput.ReadToEnd();
+                return BadRequest("Host parameter is too long.");
+            }
+
+            if (Uri.CheckHostName(trimmedHost) == UriHostNameType.Unknown)
+            {
+                return BadRequest("Invalid host parameter.");
+            }
+
+            using var ping = new Ping();
+            var reply = await ping.SendPingAsync(trimmedHost, PingTimeoutMs);
+            pingOutput = reply.Status.ToString();
         }
 
         return Ok(new
