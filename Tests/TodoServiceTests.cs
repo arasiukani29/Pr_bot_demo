@@ -63,17 +63,32 @@ public class TodoServiceTests
     }
 
     [Fact]
-    public void Update_NonExistentItem_ReturnsNull()
+    public void Update_ExistingItem_PreservesIsCompletedStatus()
     {
         var owner = "testuser";
+        var created = _todoService.Create(owner, new CreateTodoRequest
+        {
+            Title = "Original Title",
+            Description = "Original Desc"
+        });
+
+        _todoService.MarkCompleted(owner, created.Id);
+        var completedItem = _todoService.GetById(owner, created.Id);
+        Assert.NotNull(completedItem);
+        Assert.True(completedItem.IsCompleted);
+
         var updateRequest = new UpdateTodoRequest
         {
-            Title = "Updated Title"
+            Title = "Updated Title",
+            Description = "Updated Desc"
         };
 
-        var result = _todoService.Update(owner, Guid.NewGuid(), updateRequest);
+        var updatedItem = _todoService.Update(owner, created.Id, updateRequest);
 
-        Assert.Null(result);
+        Assert.NotNull(updatedItem);
+        Assert.Equal("Updated Title", updatedItem.Title);
+        Assert.Equal("Updated Desc", updatedItem.Description);
+        Assert.True(updatedItem.IsCompleted);
     }
 
     [Fact]
