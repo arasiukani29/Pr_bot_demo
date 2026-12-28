@@ -39,5 +39,9 @@ public class HealthControllerTests
         {
             Assert.NotEqual("Host parameter is too long.", badRequest.Value);
         }
+        else
+        {
+            Assert.True(result is OkObjectResult || result is BadRequestObjectResult);
+        }
     }
 }
