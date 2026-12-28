@@ -150,4 +150,27 @@ public class TodoService : ITodoService
 
         return bucket.Items.TryRemove(id, out _);
     }
+
+    public TodoStatsResponse GetStats(string owner)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+
+        if (!TryGetBucket(owner, out var bucket))
+        {
+            return new TodoStatsResponse(0, 0, 0);
+        }
+
+        int total = bucket.Items.Count;
+        int completed = 0;
+        foreach (var item in bucket.Items.Values)
+        {
+            if (item.IsCompleted)
+            {
+                completed++;
+            }
+        }
+        int pending = total - completed;
+
+        return new TodoStatsResponse(total, completed, pending);
+    }
 }

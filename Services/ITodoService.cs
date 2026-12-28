@@ -10,4 +10,5 @@ public interface ITodoService
     TodoItem? Update(string owner, Guid id, UpdateTodoRequest request);
     bool MarkCompleted(string owner, Guid id);
     bool Delete(string owner, Guid id);
+    TodoStatsResponse GetStats(string owner);
 }

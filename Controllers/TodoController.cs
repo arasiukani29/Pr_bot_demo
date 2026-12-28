@@ -68,6 +68,19 @@ public class TodoController : ControllerBase
         return Ok(items);
     }
 
+    [HttpGet("stats")]
+    public IActionResult GetStats()
+    {
+        var owner = GetCurrentUsername();
+        if (string.IsNullOrEmpty(owner))
+        {
+            return Unauthorized(new { message = "Authentication required." });
+        }
+
+        var stats = _todoService.GetStats(owner);
+        return Ok(stats);
+    }
+
     [HttpGet("{id:guid}")]
     public IActionResult GetById(Guid id)
     {

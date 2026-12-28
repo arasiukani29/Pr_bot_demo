@@ -99,4 +99,77 @@ public class TodoServiceTests
         Assert.NotNull(fetched);
         Assert.Equal("User1 Todo", fetched.Title);
     }
+
+    [Fact]
+    public void GetStats_EmptyState_ReturnsZeros()
+    {
+        var owner = "testuser";
+        var stats = _todoService.GetStats(owner);
+
+        Assert.NotNull(stats);
+        Assert.Equal(0, stats.Total);
+        Assert.Equal(0, stats.Completed);
+        Assert.Equal(0, stats.Pending);
+    }
+
+    [Fact]
+    public void GetStats_MixedItemsAndStateChanges_ReflectsAccurateCounts()
+    {
+        var owner = "testuser";
+
+        // Create 3 items
+        var item1 = _todoService.Create(owner, new CreateTodoRequest { Title = "Task 1" });
+        var item2 = _todoService.Create(owner, new CreateTodoRequest { Title = "Task 2" });
+        var item3 = _todoService.Create(owner, new CreateTodoRequest { Title = "Task 3" });
+
+        var stats1 = _todoService.GetStats(owner);
+        Assert.Equal(3, stats1.Total);
+        Assert.Equal(0, stats1.Completed);
+        Assert.Equal(3, stats1.Pending);
+
+        // Mark item1 completed
+        _todoService.MarkCompleted(owner, item1.Id);
+        var stats2 = _todoService.GetStats(owner);
+        Assert.Equal(3, stats2.Total);
+        Assert.Equal(1, stats2.Completed);
+        Assert.Equal(2, stats2.Pending);
+
+        // Delete item2
+        _todoService.Delete(owner, item2.Id);
+        var stats3 = _todoService.GetStats(owner);
+        Assert.Equal(2, stats3.Total);
+        Assert.Equal(1, stats3.Completed);
+        Assert.Equal(1, stats3.Pending);
+    }
+
+    [Fact]
+    public void GetStats_PerUserIsolation_DoesNotLeakCounts()
+    {
+        var user1 = "alice";
+        var user2 = "bob";
+
+        _todoService.Create(user1, new CreateTodoRequest { Title = "Alice Task 1" });
+        _todoService.Create(user1, new CreateTodoRequest { Title = "Alice Task 2" });
+        var bobItem = _todoService.Create(user2, new CreateTodoRequest { Title = "Bob Task 1" });
+        _todoService.MarkCompleted(user2, bobItem.Id);
+
+        var aliceStats = _todoService.GetStats(user1);
+        Assert.Equal(2, aliceStats.Total);
+        Assert.Equal(0, aliceStats.Completed);
+        Assert.Equal(2, aliceStats.Pending);
+
+        var bobStats = _todoService.GetStats(user2);
+        Assert.Equal(1, bobStats.Total);
+        Assert.Equal(1, bobStats.Completed);
+        Assert.Equal(0, bobStats.Pending);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void GetStats_InvalidOwner_ThrowsArgumentException(string? invalidOwner)
+    {
+        Assert.ThrowsAny<ArgumentException>(() => _todoService.GetStats(invalidOwner!));
+    }
 }

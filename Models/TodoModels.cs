@@ -11,6 +11,12 @@ public record TodoItem(
     DateTime CreatedAt
 );
 
+public record TodoStatsResponse(
+    int Total,
+    int Completed,
+    int Pending
+);
+
 public class CreateTodoRequest
 {
     [Required]
