@@ -99,4 +99,40 @@ public class TodoServiceTests
         Assert.NotNull(fetched);
         Assert.Equal("User1 Todo", fetched.Title);
     }
+
+    [Fact]
+    public void GetAll_WithStatusAndQueryFiltering_ReturnsFilteredResults()
+    {
+        var owner = "testuser";
+        var t1 = _todoService.Create(owner, new CreateTodoRequest { Title = "Buy Milk", Description = "Grocery store" });
+        var t2 = _todoService.Create(owner, new CreateTodoRequest { Title = "Buy Bread", Description = "Bakery" });
+        var t3 = _todoService.Create(owner, new CreateTodoRequest { Title = "Read Book", Description = "Library" });
+
+        _todoService.MarkCompleted(owner, t1.Id);
+
+        // Filter Pending
+        var pending = _todoService.GetAll(owner, status: "Pending");
+        Assert.Equal(2, pending.Count);
+        Assert.Contains(pending, t => t.Id == t2.Id);
+        Assert.Contains(pending, t => t.Id == t3.Id);
+
+        // Filter Completed
+        var completed = _todoService.GetAll(owner, status: "Completed");
+        Assert.Single(completed);
+        Assert.Equal(t1.Id, completed.First().Id);
+
+        // Filter query without status
+        var searched = _todoService.GetAll(owner, q: "Buy");
+        Assert.Equal(2, searched.Count);
+
+        // Filter query with Pending status
+        var searchedPending = _todoService.GetAll(owner, status: "Pending", q: "Milk");
+        Assert.Empty(searchedPending);
+
+        var searchedPendingBread = _todoService.GetAll(owner, status: "Pending", q: "Bread");
+        Assert.Single(searchedPendingBread);
+
+        // Invalid status throws ArgumentException
+        Assert.Throws<ArgumentException>(() => _todoService.GetAll(owner, status: "InvalidStatus"));
+    }
 }

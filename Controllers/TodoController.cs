@@ -56,7 +56,7 @@ public class TodoController : ControllerBase
     }
 
     [HttpGet]
-    public IActionResult GetAll()
+    public IActionResult GetAll([FromQuery] string? status = null, [FromQuery] string? q = null)
     {
         var owner = GetCurrentUsername();
         if (string.IsNullOrEmpty(owner))
@@ -64,8 +64,16 @@ public class TodoController : ControllerBase
             return Unauthorized(new { message = "Authentication required." });
         }
 
-        var items = _todoService.GetAll(owner);
-        return Ok(items);
+        try
+        {
+            var items = _todoService.GetAll(owner, status, q);
+            return Ok(items);
+        }
+        catch (ArgumentException ex)
+        {
+            _logger.LogWarning(ex, "Invalid argument provided for todo search/filter for user {Owner}", owner);
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpGet("{id:guid}")]

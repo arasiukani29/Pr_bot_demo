@@ -36,7 +36,7 @@ public class TodoService : ITodoService
         return _cache.TryGetValue(cacheKey, out bucket!);
     }
 
-    public IReadOnlyCollection<TodoItem> GetAll(string owner)
+    public IReadOnlyCollection<TodoItem> GetAll(string owner, string? status = null, string? q = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
 
@@ -45,7 +45,36 @@ public class TodoService : ITodoService
             return Array.Empty<TodoItem>();
         }
 
-        return bucket.Items.Values.OrderByDescending(t => t.CreatedAt).ToList();
+        var query = bucket.Items.Values.AsEnumerable();
+
+        // Validate status if provided
+        if (!string.IsNullOrEmpty(status))
+        {
+            if (!status.Equals("All", StringComparison.OrdinalIgnoreCase) &&
+                !status.Equals("Pending", StringComparison.OrdinalIgnoreCase) &&
+                !status.Equals("Completed", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException("Invalid status value. Allowed values are All, Pending, Completed.", nameof(status));
+            }
+
+            if (status.Equals("Pending", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(t => !t.IsCompleted);
+            }
+            else if (status.Equals("Completed", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(t => t.IsCompleted);
+            }
+        }
+
+        if (!string.IsNullOrEmpty(q))
+        {
+            var term = q.Trim();
+            query = query.Where(t => t.Title.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                                     (t.Description != null && t.Description.Contains(term, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        return query.OrderByDescending(t => t.CreatedAt).ToList();
     }
 
     public TodoItem? GetById(string owner, Guid id)
