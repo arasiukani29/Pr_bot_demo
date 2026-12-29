@@ -23,6 +23,7 @@ jobs:
   pr-bot:
     env:
       ISSUE_BASE_BRANCH: ''
+      PR_BOT_SAVE_DEBUG_DB: '1' # Temporary: save temp opencode.db for artifact inspection
     if: >
       !contains(github.event.pull_request.body || github.event.issue.body || '', '@pr-bot ignore') &&
       (
@@ -91,3 +92,12 @@ jobs:
           github-token: ${{ secrets.PR_BOT_PAT || secrets.GITHUB_TOKEN }}
           gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
           base-branch: ${{ env.ISSUE_BASE_BRANCH }}
+
+      - name: Upload debug opencode.db (temporary check)
+        if: always() && env.PR_BOT_SAVE_DEBUG_DB == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-debug-db
+          path: /tmp/pr-bot-debug-opencode-db/
+          if-no-files-found: warn
+          retention-days: 1
