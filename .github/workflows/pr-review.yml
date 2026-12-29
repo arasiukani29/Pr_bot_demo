@@ -83,7 +83,7 @@ jobs:
           [ -d .opencode ] || cp -r .pr-bot/.opencode ./.opencode
 
       - name: Install OpenCode CLI
-        run: npm install -g @opencode/cli@latest
+        run: npm install -g @opencode/cli@2.7.0
 
       - name: Run PR_Bot
         uses: ./.pr-bot
