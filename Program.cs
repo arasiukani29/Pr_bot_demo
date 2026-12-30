@@ -8,6 +8,7 @@ builder.Services.AddControllers();
 // Register application services
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ITodoService, TodoService>();
+builder.Services.AddSingleton<IFeatureFlagService, FeatureFlagService>();
 builder.Services.AddMemoryCache();
 
 // Configure CORS
